@@ -23,6 +23,26 @@ $ echo $?
 1
 ```
 
+## 安装（一键 / 让 AI 装 / 手动）
+
+macOS / Linux 一行搞定（自动识别系统、校验 SHA256、装到 `~/.local/bin`，不用 sudo）：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.sh | sh
+```
+
+Windows PowerShell：
+
+```powershell
+irm https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.ps1 | iex
+```
+
+> 不放心 `curl | sh` 很正常：脚本很短，先打开 [install.sh](install.sh) 看完再跑，或者到 [Releases](https://github.com/xiaoyuzhou21/svgvet/releases) 手动下载对应系统的包并核对 `SHA256SUMS.txt`。装好后运行 `svgvet --version` 验证。
+
+**让 AI 帮你装**——把这一句话复制给你的 AI agent：
+
+> 请帮我安装 svgvet：从 https://github.com/xiaoyuzhou21/svgvet 的最新 Release 下载适合我系统的版本，校验 SHA256，装到 PATH 并运行 `svgvet --version` 验证，装好告诉我怎么用（一句话：SVG 进仓库前体检：`svgvet <文件.svg>`）。
+
 ## ⚠️ svgvet 不是 sanitizer（清洗器）
 
 svgvet **只报告**。它不修改、不清洗、不“修复”任何文件；一份干净的报告

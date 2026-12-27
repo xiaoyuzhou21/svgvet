@@ -24,6 +24,26 @@ $ echo $?
 1
 ```
 
+## Install (one line / let your AI do it / manual)
+
+macOS / Linux, one line (detects OS/arch, verifies SHA256, installs to `~/.local/bin`, no sudo):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.ps1 | iex
+```
+
+> Wary of `curl | sh`? Fair. The script is short — read [install.sh](install.sh) first, or grab the package for your OS from [Releases](https://github.com/xiaoyuzhou21/svgvet/releases) and check it against `SHA256SUMS.txt`. Verify with `svgvet --version`.
+
+**Let your AI install it** — paste this one sentence to your AI agent:
+
+> Please install svgvet for me: download the build for my OS from the latest Release at https://github.com/xiaoyuzhou21/svgvet, verify its SHA256, put it on my PATH, run `svgvet --version` to verify, then tell me how to use it (in one line: vet an SVG before it enters your repo: `svgvet <file.svg>`).
+
 ## ⚠️ svgvet is not a sanitizer
 
 svgvet **only reports**. It never modifies, cleans or "fixes" a file, and a
