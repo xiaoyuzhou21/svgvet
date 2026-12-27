@@ -161,7 +161,9 @@ fn mcp_non_string_paths_are_an_error_not_silently_dropped() {
         writeln!(
             stdin,
             r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"check_svg","arguments":{{"paths":["{}" ,42]}}}}}}"#,
-            example("good.svg")
+            // Escape: on Windows the path contains backslashes, which are
+            // invalid raw inside a JSON string.
+            svgvet::json::escape(&example("good.svg"))
         )
         .unwrap();
         writeln!(
