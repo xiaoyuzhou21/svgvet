@@ -117,3 +117,23 @@ jobs:
             dist/*.sha256
             dist/SHA256SUMS.txt
           generate_release_notes: true
+          body: |
+            ## 中文
+
+            svgvet ${{ github.ref_name }}：AI 生成的 SVG 入库前体检——安全+质量双轴，只报不改。界面中英双语：`svgvet --lang zh --help`（默认跟随 locale，含 zh 即中文）；JSON 字段名保持英文。变更细节见 [CHANGELOG](https://github.com/xiaoyuzhou21/svgvet/blob/main/CHANGELOG.md)。
+
+            ### 下载
+
+            | 平台 | 文件 |
+            |---|---|
+            | Linux x86_64 | `svgvet-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz` |
+            | Linux arm64 | `svgvet-${{ github.ref_name }}-aarch64-unknown-linux-gnu.tar.gz` |
+            | macOS Intel | `svgvet-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz` |
+            | macOS Apple Silicon | `svgvet-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz` |
+            | Windows x86_64 | `svgvet-${{ github.ref_name }}-x86_64-pc-windows-msvc.zip` |
+
+            下载后请用 `SHA256SUMS.txt` 核对校验和。svgvet 不是清洗器：只报告，不保证安全；清洗请用 DOMPurify 或 svg-hush。
+
+            ## English
+
+            svgvet ${{ github.ref_name }}: vet AI-generated SVG before it enters your repo — security + quality, report-only, never rewrites. Bilingual zh/en interface: `svgvet --lang en --help` (defaults to your locale); JSON field names stay English. See the [CHANGELOG](https://github.com/xiaoyuzhou21/svgvet/blob/main/CHANGELOG.md) for details. Verify downloads against `SHA256SUMS.txt`. svgvet is not a sanitizer: it reports, it does not guarantee safety; use DOMPurify or svg-hush to clean.

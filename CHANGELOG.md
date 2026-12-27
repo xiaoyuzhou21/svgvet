@@ -3,6 +3,25 @@
 All notable changes to svgvet are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [0.1.1] - 2026-12-28
+
+### 新增 / Added
+
+- 中文界面：`--lang zh|en` 显式选择，默认跟随 locale
+  （`LC_ALL` > `LC_MESSAGES` > `LANG`，含 `zh` 即中文）。help、人类报告、
+  错误信息、MCP 工具描述全部双语（中文在前）；全部发现代码
+  （SEC001–SEC012、QUA001–QUA020）都有中文消息。JSON 字段名与 `message`
+  值保持英文，agent/CI 解析不变。只报不改口径不变。
+- Chinese interface: `--lang zh|en`, defaulting to the locale
+  (`LC_ALL` > `LC_MESSAGES` > `LANG`; containing `zh` means Chinese).
+  Help, human report, errors and the MCP tool description are bilingual
+  (Chinese first); every finding code (SEC001–SEC012, QUA001–QUA020) has a
+  Chinese message. JSON field names and `message` values stay English, so
+  agent/CI parsing is unchanged. Still report-only, never rewrites.
+- Release 说明改为双语中文在前（含中文表头的下载表）。
+- Release notes are now bilingual, Chinese first, with a download table
+  whose headers are Chinese.
+
 ## [0.1.0] - 2026-12-28
 
 ### Fixed

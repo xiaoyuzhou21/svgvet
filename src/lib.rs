@@ -12,7 +12,10 @@
 //! This is a scanner, not a sanitizer and not a guarantee of safety. To clean
 //! an SVG use a real sanitizer such as DOMPurify or svg-hush.
 
+pub mod i18n;
 pub mod json;
+
+pub use i18n::Lang;
 
 use std::collections::{HashMap, HashSet};
 
@@ -27,6 +30,14 @@ impl Axis {
         match self {
             Axis::Security => "security",
             Axis::Quality => "quality",
+        }
+    }
+    /// Human-report label; `as_str` stays the stable JSON value.
+    pub fn label(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Axis::Security, Lang::Zh) => "安全",
+            (Axis::Quality, Lang::Zh) => "质量",
+            _ => self.as_str(),
         }
     }
 }
@@ -46,6 +57,15 @@ impl Severity {
             Severity::Warn => "warn",
         }
     }
+    /// Human-report label; `as_str` stays the stable JSON value.
+    pub fn label(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Severity::Critical, Lang::Zh) => "严重",
+            (Severity::High, Lang::Zh) => "高",
+            (Severity::Warn, Lang::Zh) => "警告",
+            _ => self.as_str(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -53,9 +73,21 @@ pub struct Finding {
     pub axis: Axis,
     pub severity: Severity,
     pub code: &'static str,
+    /// English message; also the JSON `message` value (stable for agents).
     pub message: String,
+    /// Chinese rendering of `message` for the human report.
+    pub message_zh: String,
     /// 1-based line number, 0 when not applicable.
     pub line: usize,
+}
+
+impl Finding {
+    pub fn message_for(&self, lang: Lang) -> &str {
+        match lang {
+            Lang::Zh => &self.message_zh,
+            Lang::En => &self.message,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -458,11 +490,13 @@ impl Sink {
         let n = self.per_code.entry(code).or_insert(0);
         *n += 1;
         if *n <= 20 {
+            let message_zh = i18n::translate_zh(code, &message);
             self.findings.push(Finding {
                 axis,
                 severity,
                 code,
                 message,
+                message_zh,
                 line,
             });
         }

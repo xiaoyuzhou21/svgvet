@@ -33,6 +33,9 @@ jobs:
           bin=./target/debug/svgvet
           [ -f "$bin.exe" ] && bin="$bin.exe"
           "$bin" check examples/good.svg
+          # Chinese interface smoke: explicit --lang and zh locale.
+          "$bin" --lang zh --help | grep -q "入库前体检"
+          LANG=zh_CN.UTF-8 "$bin" check examples/good.svg | grep -q "通过"
           # Findings must exit exactly 1 — not 2 (usage/IO error) or a crash.
           code=0; "$bin" check examples/evil.svg || code=$?
           [ "$code" -eq 1 ] || { echo "evil.svg: expected exit 1, got $code"; exit 1; }

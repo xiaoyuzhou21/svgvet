@@ -1,9 +1,9 @@
 [package]
 name = "svgvet"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.74"
-description = "Before AI-generated SVG enters your repo: read-only two-axis (security + quality) vetting with JSON, exit codes and MCP for AI agents. Reports only, never rewrites."
+description = "AI 生成的 SVG 入库前体检：安全+质量双轴只报不改，JSON+退出码+MCP 供 agent/CI 门禁，界面中英双语 | Vet AI-generated SVG before it enters your repo: security + quality, report-only, bilingual zh/en CLI."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/xiaoyuzhou21/svgvet"

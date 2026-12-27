@@ -2,7 +2,7 @@
 
 **Before AI-generated SVG enters your repo: vet it on two axes — security and quality. Report only, never rewrites.**
 
-[中文说明](README.zh-CN.md) · [中文演示](demo/README.zh-CN.md)
+**🌐 语言 / Language：[中文说明](README.zh-CN.md) · [English](README.md) · [中文演示](demo/README.zh-CN.md)** · CLI 中文界面：`svgvet --lang zh --help`（默认跟随 locale）
 
 An LLM (or a stranger on the internet) hands you an `.svg`. It might contain a
 `<script>`, an `onload=` handler, a tracking pixel loaded via `<image href>`,
