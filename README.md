@@ -38,8 +38,10 @@ and never inline it into a page without sanitizing.
 
 ## Install
 
-Zero dependencies, a single small Rust binary. (Local prototype — not yet
-published to crates.io or as release binaries; build from source.)
+Zero dependencies, a single small Rust binary (~420 KiB). Download a
+prebuilt archive for Linux / macOS / Windows from
+[Releases](https://github.com/xiaoyuzhou21/svgvet/releases) (verify against
+`SHA256SUMS.txt`), or build from source:
 
 ```console
 cargo build --release
@@ -151,6 +153,17 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+## Related tools
+
+Same author, same idea — small zero-dependency Rust tools that report
+before something enters your repo or leaves your machine:
+
+- [pipefit](https://github.com/xiaoyuzhou21/pipefit) — is your CLI agent-friendly? 16 checks, 100 points.
+- [unpackvet](https://github.com/xiaoyuzhou21/unpackvet) — vet ZIP/TAR archives before extracting.
+- [sendvet](https://github.com/xiaoyuzhou21/sendvet) — check what is hiding inside an Office file before you send it.
+- [allowvet](https://github.com/xiaoyuzhou21/allowvet) — cross-agent allowlist audit for Claude Code / Codex / Cursor.
+- [enclofit](https://github.com/xiaoyuzhou21/enclofit) — parametric electronics enclosure generator (JSON in, STL out).
 
 MIT © Alejandro. See [SECURITY.md](SECURITY.md),
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).

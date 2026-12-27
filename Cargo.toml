@@ -6,6 +6,8 @@ rust-version = "1.74"
 description = "Before AI-generated SVG enters your repo: read-only two-axis (security + quality) vetting with JSON, exit codes and MCP for AI agents. Reports only, never rewrites."
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/xiaoyuzhou21/svgvet"
+homepage = "https://github.com/xiaoyuzhou21/svgvet"
 keywords = ["svg", "security", "cli", "agent", "lint"]
 categories = ["command-line-utilities"]
 

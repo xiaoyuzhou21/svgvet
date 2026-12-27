@@ -107,13 +107,13 @@ jobs:
       - name: Combined SHA256SUMS
         run: |
           cd dist
-          cat *.sha256 | sort -k2 > SHA256SUMS
-          cat SHA256SUMS
+          cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.tar.gz
             dist/*.zip
             dist/*.sha256
-            dist/SHA256SUMS
+            dist/SHA256SUMS.txt
           generate_release_notes: true

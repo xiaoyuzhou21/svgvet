@@ -24,5 +24,4 @@ browser/renderer where it triggers.
 
 ## Supported versions
 
-Only the latest release is supported. This project is a local prototype
-(0.1.0) and has not been published yet.
+Only the latest release is supported.

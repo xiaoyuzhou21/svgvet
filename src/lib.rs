@@ -1138,15 +1138,13 @@ pub fn check_svg(name: &str, content: &str) -> Report {
                     );
                 }
             }
-            "text" | "tspan" | "textpath" => {
-                if local == "text" {
-                    sink.qua(
-                        Severity::Warn,
-                        "QUA007",
-                        tag.line,
-                        "live <text>: rendering depends on fonts available where the SVG is used; outline it if the look must be fixed".to_string(),
-                    );
-                }
+            "text" | "tspan" | "textpath" if local == "text" => {
+                sink.qua(
+                    Severity::Warn,
+                    "QUA007",
+                    tag.line,
+                    "live <text>: rendering depends on fonts available where the SVG is used; outline it if the look must be fixed".to_string(),
+                );
             }
             _ => {}
         }

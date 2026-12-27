@@ -36,8 +36,9 @@ svgvet **只报告**。它不修改、不清洗、不“修复”任何文件；
 
 ## 安装
 
-零依赖，单个小体积 Rust 二进制。（本地原型，尚未发布到 crates.io，
-也没有预编译 release 包；请从源码构建。）
+零依赖，单个小体积 Rust 二进制（约 420 KiB）。可从
+[Releases](https://github.com/xiaoyuzhou21/svgvet/releases) 下载
+Linux / macOS / Windows 预编译包（用 `SHA256SUMS.txt` 校验），或从源码构建：
 
 ```console
 cargo build --release
@@ -144,6 +145,17 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+## 相关工具
+
+同一作者、同一思路——小体积零依赖 Rust 工具，在东西进仓库或离开你的
+机器之前先体检报告：
+
+- [pipefit](https://github.com/xiaoyuzhou21/pipefit) —— 你的 CLI 对 Agent 友好吗？16 项检查 100 分。
+- [unpackvet](https://github.com/xiaoyuzhou21/unpackvet) —— 解压前先体检 ZIP/TAR。
+- [sendvet](https://github.com/xiaoyuzhou21/sendvet) —— 发送 Office 文件前先查里面藏着什么。
+- [allowvet](https://github.com/xiaoyuzhou21/allowvet) —— 跨 agent 放行规则审计（Claude Code / Codex / Cursor）。
+- [enclofit](https://github.com/xiaoyuzhou21/enclofit) —— 参数化电子外壳生成器（JSON 进，STL 出）。
 
 MIT © Alejandro。见 [SECURITY.md](SECURITY.md)、
 [CONTRIBUTING.md](CONTRIBUTING.md)、[CHANGELOG.md](CHANGELOG.md)。

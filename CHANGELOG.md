@@ -3,7 +3,7 @@
 All notable changes to svgvet are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-28
 
 ### Fixed
 
@@ -21,10 +21,6 @@ All notable changes to svgvet are documented here. Format follows
 - CI smoke asserts exit code exactly 1 for the failing examples; the
   release workflow grants `contents: write` only to the publish job and
   verifies the tag matches the `Cargo.toml` version before building.
-
-## [0.1.0] - 2026-12-28
-
-Local prototype, not yet published.
 
 ### Added
 
