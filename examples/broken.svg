@@ -1,0 +1,12 @@
+Here is the icon you asked for:
+```svg
+<svg viewBox="0 0 NaN -5" width="0">
+  <path d=""/>
+  <path d="M10 10" fill="none"/>
+  <rect x="NaN" y="Infinity" width="10" height="10" fill="none"/>
+  <text x="5" y="15">Tom & Jerry</text>
+  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=" width="10" height="10"/>
+  <g>
+    <circle cx="20" cy="20" r="5" fill="url(#missing-gradient)"/>
+</svg>
+Hope that helps!

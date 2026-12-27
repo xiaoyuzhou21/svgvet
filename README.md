@@ -1,0 +1,147 @@
+# svgvet
+
+**Before AI-generated SVG enters your repo: vet it on two axes — security and quality. Report only, never rewrites.**
+
+[中文说明](README.zh-CN.md) · [中文演示](demo/README.zh-CN.md)
+
+An LLM (or a stranger on the internet) hands you an `.svg`. It might contain a
+`<script>`, an `onload=` handler, a tracking pixel loaded via `<image href>`,
+an XXE-flavoured `<!ENTITY …>` — or it might simply be broken: prose and
+markdown fences pasted around the markup, `NaN` coordinates, no `viewBox`,
+an empty `<path>`, a base64 PNG wearing an SVG costume. svgvet checks both
+axes in one pass and tells you exactly what it found, with line numbers,
+stable codes, JSON output and exit codes an AI agent (or CI) can act on.
+
+```console
+$ svgvet check examples/evil.svg
+examples/evil.svg: 16 security, 1 quality finding(s)
+  [security/critical] SEC009 line 2: DOCTYPE declares ENTITY (XXE / entity-expansion risk in XML parsers)
+  [security/critical] SEC003 line 3: <svg> has event-handler attribute onload= (inline script)
+  [security/critical] SEC001 line 10: <script> element: executes when the SVG is opened as a document
+  ...
+svgvet: 1 file(s), 16 security finding(s), 1 quality finding(s), fail-on=any -> FAIL
+$ echo $?
+1
+```
+
+## ⚠️ svgvet is not a sanitizer
+
+svgvet **only reports**. It never modifies, cleans or "fixes" a file, and a
+clean report **does not guarantee an SVG is safe** — it is a rough scanner,
+not a parser-grade security boundary, and novel obfuscations can slip past
+any scanner. To actually clean an SVG, use a real sanitizer such as
+[DOMPurify](https://github.com/cure53/DOMPurify) or
+[svg-hush](https://github.com/cloudflare/svg-hush), then re-run svgvet on the
+result as a second opinion. Treat untrusted SVG as untrusted code: prefer
+serving it with a restrictive `Content-Security-Policy` / `Content-Disposition`
+and never inline it into a page without sanitizing.
+
+## Install
+
+Zero dependencies, a single small Rust binary. (Local prototype — not yet
+published to crates.io or as release binaries; build from source.)
+
+```console
+cargo build --release
+./target/release/svgvet --help
+```
+
+## Usage
+
+```console
+svgvet check <file...> [--json] [--fail-on security|quality|any]
+svgvet mcp                 # MCP server over stdio (tool: check_svg)
+svgvet --help | --version
+```
+
+- `check` accepts several files at once; `-` reads stdin.
+- `--json` prints a machine-readable report (`files[]` with per-file
+  `findings[]`, a `summary`, and `errors[]`).
+- `--fail-on` picks which axis fails the run (default `any`). Any finding on
+  that axis — `warn` included — exits `1`. Use `--fail-on security` as a hard
+  gate while quality warnings are still being cleaned up.
+- Exit codes: `0` pass · `1` findings on the `--fail-on` axis ·
+  `2` usage or I/O error.
+
+### For AI agents
+
+- **CLI**: run `svgvet check candidate.svg --json`, branch on the exit code,
+  feed the findings back to the model that generated the SVG.
+- **MCP**: `svgvet mcp` speaks MCP over stdio and exposes one tool,
+  `check_svg`, accepting `svg` (inline text), `path`, or `paths`, plus an
+  optional `fail_on`. It returns the same JSON report as structured content.
+- **Skill**: see [`skills/svgvet/SKILL.md`](skills/svgvet/SKILL.md) for an
+  agent skill describing the intake workflow.
+
+```json
+{ "mcpServers": { "svgvet": { "command": "svgvet", "args": ["mcp"] } } }
+```
+
+## What it checks
+
+Severity is `critical` > `high` > `warn`. Codes are stable (`SEC…` security,
+`QUA…` quality) so agents and CI can allow-list or escalate specific ones.
+
+### Security axis
+
+| Code | Check |
+|---|---|
+| SEC001 | `<script>` element |
+| SEC002 | `<foreignObject>` (embedded HTML) |
+| SEC003 | `on*` event-handler attributes (`onload`, `onclick`, …) |
+| SEC004 | `javascript:` / `vbscript:` URIs (incl. entity/whitespace-obfuscated) |
+| SEC005 | `data:` hrefs (`data:text/html`, `data:image/svg+xml` = critical; embedded raster = warn) |
+| SEC006 | external `href`/`use`/`image` references and cross-file references |
+| SEC007 | SMIL `<animate>`/`<set>`/… (animating `href` = critical, otherwise warn) |
+| SEC008 | CSS `@import` and `url()` loads in `<style>` / `style=` |
+| SEC009 | `DOCTYPE` / `ENTITY` declarations (XXE, entity expansion) |
+| SEC010 | `<iframe>`, `<embed>`, `<object>`, `<form>`, `<link>`, `<meta refresh>`, `xml-stylesheet`, media elements |
+| SEC011 | external DTD (`SYSTEM`/`PUBLIC`) |
+| SEC012 | legacy scriptable CSS (`expression()`, `behavior:`, `-moz-binding`) |
+
+### Quality axis
+
+| Code | Check |
+|---|---|
+| QUA001 | missing or wrong `xmlns` on the root `<svg>` |
+| QUA002 | missing or malformed `viewBox` |
+| QUA003 | `NaN` / `Infinity` in attribute values (coordinates, transforms) |
+| QUA004 | no drawing elements at all (renders blank) |
+| QUA005 | empty/missing path `d`, or moveto-only path |
+| QUA006 | every shape `fill:none` with no visible stroke / fully hidden (blank signs) |
+| QUA007 | live `<text>` (font-dependent rendering) |
+| QUA008 | embedded base64 raster image |
+| QUA009 | bare unescaped `&` |
+| QUA010 | unclosed / mismatched / stray tags (rough balance check) |
+| QUA011 | prose or markdown code fences mixed into the file |
+| QUA012 | empty file / no `<svg>` root |
+| QUA013 | duplicate `id` |
+| QUA015 | very large file (>1 MB warn, >5 MB high) |
+| QUA016 | no `<title>` (accessibility / asset naming) |
+| QUA017 | deprecated `xlink:href` |
+| QUA019 | reference to a non-existent `#id` (broken gradient/filter/use) |
+| QUA020 | root `width`/`height` zero or negative |
+
+Checks are deliberately rough in places (tag balance, blank detection) and
+say so in their messages. Comments and CDATA are masked out, so a commented
+`<script>` does not fire. Findings per code are capped at 20 so a pathological
+file cannot flood the report.
+
+## Examples
+
+- [`examples/good.svg`](examples/good.svg) — clean, exits `0`.
+- [`examples/evil.svg`](examples/evil.svg) — script, handlers, XXE, external
+  refs, SMIL href swap… exits `1`.
+- [`examples/broken.svg`](examples/broken.svg) — chat output pasted into a
+  file: fences, prose, `NaN`, empty path, bare `&`, unclosed `<g>`… exits `1`.
+
+## Development
+
+```console
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+MIT © Alejandro. See [SECURITY.md](SECURITY.md),
+[CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).

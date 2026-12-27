@@ -1,0 +1,23 @@
+[package]
+name = "svgvet"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+description = "Before AI-generated SVG enters your repo: read-only two-axis (security + quality) vetting with JSON, exit codes and MCP for AI agents. Reports only, never rewrites."
+license = "MIT"
+readme = "README.md"
+keywords = ["svg", "security", "cli", "agent", "lint"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "svgvet"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
