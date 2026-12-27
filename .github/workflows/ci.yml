@@ -38,7 +38,8 @@ jobs:
           # macOS is unreliable with multibyte patterns / early close.
           help_out="$("$bin" --lang zh --help)"
           case "$help_out" in *入库前体检*) ;; *) echo "zh help missing 体检"; exit 1;; esac
-          good_out="$(LANG=zh_CN.UTF-8 "$bin" check examples/good.svg)"
+          # LC_ALL (not just LANG): macOS runners set LC_* which would win.
+          good_out="$(LC_ALL=zh_CN.UTF-8 LANG=zh_CN.UTF-8 "$bin" check examples/good.svg)"
           case "$good_out" in *通过*) ;; *) echo "zh locale check missing 通过"; exit 1;; esac
           # Findings must exit exactly 1 — not 2 (usage/IO error) or a crash.
           code=0; "$bin" check examples/evil.svg || code=$?
