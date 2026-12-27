@@ -33,5 +33,8 @@ jobs:
           bin=./target/debug/svgvet
           [ -f "$bin.exe" ] && bin="$bin.exe"
           "$bin" check examples/good.svg
-          ! "$bin" check examples/evil.svg
-          ! "$bin" check examples/broken.svg --fail-on quality
+          # Findings must exit exactly 1 — not 2 (usage/IO error) or a crash.
+          code=0; "$bin" check examples/evil.svg || code=$?
+          [ "$code" -eq 1 ] || { echo "evil.svg: expected exit 1, got $code"; exit 1; }
+          code=0; "$bin" check examples/broken.svg --fail-on quality || code=$?
+          [ "$code" -eq 1 ] || { echo "broken.svg: expected exit 1, got $code"; exit 1; }

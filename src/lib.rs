@@ -212,10 +212,27 @@ fn scan(content: &str) -> Scan {
             continue;
         }
         let rest = &content[i..];
-        if let Some(stripped) = rest.strip_prefix("<!--") {
-            match stripped.find("-->") {
-                Some(end) => {
-                    let stop = i + 4 + end + 3;
+        if let Some(after) = rest.strip_prefix("<!--") {
+            // HTML tokenization ends a comment at the earliest of `-->` and
+            // the incorrectly-closed `--!>`, and `<!-->` / `<!--->` are
+            // abruptly-closed empty comments. An XML-only scan for `-->`
+            // would mask live markup after those forms (e.g.
+            // `<!--><script>…`), so honour all of them.
+            let stop = if after.starts_with('>') {
+                Some(i + 5)
+            } else if after.starts_with("->") {
+                Some(i + 6)
+            } else {
+                let normal = after.find("-->").map(|end| (end, 3));
+                let bang = after.find("--!>").map(|end| (end, 4));
+                [normal, bang]
+                    .into_iter()
+                    .flatten()
+                    .min_by_key(|(end, _)| *end)
+                    .map(|(end, len)| i + 4 + end + len)
+            };
+            match stop {
+                Some(stop) => {
                     blank(&mut masked, i, stop);
                     i = stop;
                 }
@@ -239,10 +256,19 @@ fn scan(content: &str) -> Scan {
                 }
             }
         } else if rest.starts_with("<?") {
-            match rest.find("?>") {
+            // In HTML `<?…>` is a bogus comment ending at the first `>`,
+            // while an XML processing instruction ends at `?>`. Scanning
+            // only for `?>` would skip live markup after e.g. `<?x>` when a
+            // later `?>` exists, so end at the first `>` either way (for a
+            // well-formed PI that is the `>` of `?>`).
+            match rest.find('>') {
                 Some(end) => {
-                    pis.push((line_of(content, i), rest[2..end].to_string()));
-                    i += end + 2;
+                    let raw = &rest[2..end];
+                    pis.push((
+                        line_of(content, i),
+                        raw.strip_suffix('?').unwrap_or(raw).to_string(),
+                    ));
+                    i += end + 1;
                 }
                 None => {
                     unclosed.push(line_of(content, i));
@@ -250,20 +276,33 @@ fn scan(content: &str) -> Scan {
                 }
             }
         } else if rest.starts_with("<!") {
-            // DOCTYPE / ENTITY / other declaration. Internal subset [ ... ]
-            // may itself contain '>' (entity declarations), so track brackets.
-            let mut j = i + 2;
-            let mut depth = 0i32;
-            while j < bytes.len() {
-                match bytes[j] {
-                    b'[' => depth += 1,
-                    b']' => depth -= 1,
-                    b'>' if depth <= 0 => break,
-                    _ => {}
+            // Only a real DOCTYPE may carry an internal subset [ ... ] whose
+            // entity declarations contain '>', so only it tracks brackets.
+            // Anything else (`<!ENTITY …>`, `<![cdata[…>`, bogus comments)
+            // ends at the first '>' as in HTML; bracket tracking there
+            // would mask markup after a stray '['.
+            let is_doctype = rest
+                .as_bytes()
+                .get(2..9)
+                .map(|word| word.eq_ignore_ascii_case(b"doctype"))
+                .unwrap_or(false)
+                && matches!(rest.as_bytes().get(9), Some(b) if b.is_ascii_whitespace() || *b == b'>' || *b == b'[');
+            let stop = if is_doctype {
+                let mut j = i + 2;
+                let mut depth = 0i32;
+                while j < bytes.len() {
+                    match bytes[j] {
+                        b'[' => depth += 1,
+                        b']' => depth -= 1,
+                        b'>' if depth <= 0 => break,
+                        _ => {}
+                    }
+                    j += 1;
                 }
-                j += 1;
-            }
-            let stop = (j + 1).min(bytes.len());
+                (j + 1).min(bytes.len())
+            } else {
+                rest.find('>').map(|end| i + end + 1).unwrap_or(bytes.len())
+            };
             doctypes.push((line_of(content, i), content[i..stop].to_string()));
             i = stop;
         } else {
@@ -481,14 +520,18 @@ fn normalize_uri(raw: &str) -> String {
 }
 
 fn is_external_ref(normalized: &str) -> bool {
-    normalized.starts_with("http://")
-        || normalized.starts_with("https://")
+    // Browsers resolve scheme variants without the usual slashes —
+    // `https:host`, `https:/host`, `https:\\host` — to `https://host/`,
+    // and backslash forms `\\host`, `/\host`, `\/host` to the
+    // protocol-relative `//host`. Match the scheme / separator pair, not
+    // just the canonical spelling.
+    ["http:", "https:", "file:", "ftp:", "blob:", "ws:", "wss:"]
+        .iter()
+        .any(|scheme| normalized.starts_with(scheme))
         || normalized.starts_with("//")
-        || normalized.starts_with("file:")
-        || normalized.starts_with("ftp:")
-        || normalized.starts_with("blob:")
-        || normalized.starts_with("ws:")
-        || normalized.starts_with("wss:")
+        || normalized.starts_with("\\\\")
+        || normalized.starts_with("/\\")
+        || normalized.starts_with("\\/")
 }
 
 /// A relative file reference like `icons.svg#x`, `../a.png`, `/abs/path`.
@@ -588,6 +631,16 @@ fn check_uri_attr(sink: &mut Sink, tag: &Tag, attr: &str, raw: &str) {
             ),
         );
     }
+}
+
+/// Strip CDATA / HTML-comment wrappers from a `<style>` body, keeping the
+/// CSS inside them visible to `check_css` (see the call site for why).
+fn unwrap_style_css(raw: &str) -> String {
+    raw.replace("<![CDATA[", " ")
+        .replace("]]>", " ")
+        .replace("<!--", " ")
+        .replace("--!>", " ")
+        .replace("-->", " ")
 }
 
 fn check_css(sink: &mut Sink, css: &str, line: usize, where_: &str) {
@@ -1100,22 +1153,50 @@ pub fn check_svg(name: &str, content: &str) -> Report {
     }
 
     // --- <style> element contents -------------------------------------------
+    // Locate the element in `masked` (so a <style> inside a comment/CDATA
+    // does not count), but read the CSS from the original text with CDATA
+    // and HTML-comment wrappers unwrapped: inside <style>, <![CDATA[…]]>
+    // is how XML SVG carries live CSS, and <!-- … --> wrapped CSS is
+    // applied by HTML parsers, so masking either would hide @import/url().
     {
         let mut rest: &str = &lower;
         let mut offset = 0usize;
         while let Some(idx) = rest.find("<style") {
+            let name_end = idx + "<style".len();
+            if !matches!(rest.as_bytes().get(name_end), Some(b) if b.is_ascii_whitespace() || *b == b'>' || *b == b'/')
+            {
+                // e.g. <stylesheet>: not a style element, keep scanning.
+                offset += name_end;
+                rest = &lower[offset..];
+                continue;
+            }
             let after_open = match rest[idx..].find('>') {
                 Some(gt) => idx + gt + 1,
                 None => break,
             };
-            let close = rest[after_open..]
-                .find("</style")
-                .map(|c| after_open + c)
-                .unwrap_or(rest.len());
-            let css = &masked[offset + after_open..offset + close];
+            // Self-closing <style/> has no CSS body.
+            if rest[..after_open].ends_with("/>") {
+                offset += after_open;
+                rest = &lower[offset..];
+                continue;
+            }
+            let mut close = rest.len();
+            let mut search = after_open;
+            while let Some(found) = rest[search..].find("</style") {
+                let candidate = search + found;
+                let cand_end = candidate + "</style".len();
+                if rest.as_bytes().get(cand_end).is_none()
+                    || matches!(rest.as_bytes().get(cand_end), Some(b) if b.is_ascii_whitespace() || *b == b'>' || *b == b'/')
+                {
+                    close = candidate;
+                    break;
+                }
+                search = cand_end;
+            }
+            let css = unwrap_style_css(&content[offset + after_open..offset + close]);
             check_css(
                 &mut sink,
-                css,
+                &css,
                 line_of(masked, offset + idx),
                 "<style> element",
             );

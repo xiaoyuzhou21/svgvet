@@ -220,3 +220,79 @@ fn json_report_shape() {
         .iter()
         .any(|f| f.get("code").unwrap().as_str() == Some("SEC001")));
 }
+
+#[test]
+fn style_cdata_and_comment_wrappers_do_not_hide_css() {
+    // CDATA is how XML SVG carries live CSS inside <style>; HTML-comment
+    // wrapped CSS is applied by HTML parsers. Neither may mask @import/url().
+    for body in [
+        r##"<![CDATA[@import url(https://evil.example/a.css);]]>"##,
+        r##"<!-- @import url(https://evil.example/a.css); -->"##,
+        r##"<![CDATA[.a{fill:url(https://evil.example/p.png)}]]>"##,
+        r##"<!-- .a{fill:url(https://evil.example/p.png)} -->"##,
+    ] {
+        let svg = wrap(&format!(
+            r##"<style>{body}</style><rect width="9" height="9" fill="red"/>"##
+        ));
+        assert!(codes(&svg).contains(&"SEC008"), "{body}: {:?}", codes(&svg));
+    }
+    // A <style> that is itself commented out stays masked.
+    let svg = wrap(
+        r##"<!-- <style>@import url(https://evil.example/a.css);</style> --><rect width="9" height="9" fill="red"/>"##,
+    );
+    assert!(!codes(&svg).contains(&"SEC008"), "{:?}", codes(&svg));
+    // Benign CDATA CSS with an internal paint reference stays clean.
+    let svg = wrap(
+        r##"<defs><linearGradient id="g"/></defs><style><![CDATA[.a{fill:url(#g)}]]></style><rect class="a" width="9" height="9"/>"##,
+    );
+    assert!(
+        check_svg("ok.svg", &svg).findings.is_empty(),
+        "{:?}",
+        check_svg("ok.svg", &svg).findings
+    );
+}
+
+#[test]
+fn external_ref_scheme_variants() {
+    // Browsers resolve all of these to an external https:// URL.
+    let svg = wrap(
+        r##"<image href="https:evil.example/a.png"/><image href="https:\\evil.example\b.png"/><image href="http:/evil.example/c.png"/><use href="\\evil.example/sprite.svg#i"/><use href="/\evil.example/sprite.svg#i"/><rect width="9" height="9" fill="red"/>"##,
+    );
+    let c = codes(&svg);
+    assert_eq!(c.iter().filter(|x| **x == "SEC006").count(), 5, "{c:?}");
+}
+
+#[test]
+fn html_early_comment_and_pi_closings_do_not_hide_script() {
+    // Abruptly / incorrectly closed comments and bogus-comment PIs end
+    // where HTML tokenization ends them; the script after is live markup.
+    for prefix in [
+        "<!-->",
+        "<!--->",
+        "<!-- --!>",
+        "<!-- x --!>",
+        "<?x>",
+        "<?x y>",
+        "<!bogus>",
+        "<![cdata[>",
+        "<!\u{e9}\u{e9}\u{e9}\u{e9}>",
+    ] {
+        let svg = wrap(&format!(
+            r##"{prefix}<script>alert(1)</script><rect width="9" height="9" fill="red"/>"##
+        ));
+        assert!(
+            codes(&svg).contains(&"SEC001"),
+            "{prefix}: {:?}",
+            codes(&svg)
+        );
+    }
+    // Well-formed XML PI and comment still behave: no script finding, and
+    // xml-stylesheet is still caught.
+    let svg = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?><?xml-stylesheet href="https://evil.example/a.css"?>{}"##,
+        wrap(r##"<!-- <script>alert(1)</script> --><rect width="9" height="9" fill="red"/>"##)
+    );
+    let c = codes(&svg);
+    assert!(!c.contains(&"SEC001"), "{c:?}");
+    assert!(c.contains(&"SEC010"), "{c:?}");
+}

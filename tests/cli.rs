@@ -146,3 +146,52 @@ fn mcp_stdio_round_trip() {
         Some(&svgvet::json::Value::Bool(false))
     );
 }
+
+#[test]
+fn mcp_non_string_paths_are_an_error_not_silently_dropped() {
+    let mut child = bin()
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        // Mixed array: the valid entry must not make the bad one vanish.
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"check_svg","arguments":{{"paths":["{}" ,42]}}}}}}"#,
+            example("good.svg")
+        )
+        .unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"check_svg","arguments":{{"paths":"good.svg"}}}}}}"#
+        )
+        .unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"check_svg","arguments":{{"path":42}}}}}}"#
+        )
+        .unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 3, "{stdout}");
+    for (line, needle) in lines.iter().zip([
+        "paths[1] must be a string",
+        "paths must be an array",
+        "path must be a string",
+    ]) {
+        let parsed = svgvet::json::parse(line).unwrap();
+        let result = parsed.get("result").unwrap();
+        assert_eq!(
+            result.get("isError"),
+            Some(&svgvet::json::Value::Bool(true)),
+            "{line}"
+        );
+        assert!(line.contains(needle), "{line}");
+    }
+}

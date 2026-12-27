@@ -370,14 +370,30 @@ fn handle_tool_call(id: &Value, params: Option<&Value>) -> String {
         reports.push(check_svg(display, svg));
     }
     let mut paths: Vec<String> = Vec::new();
-    if let Some(p) = args.get("path").and_then(|v| v.as_str()) {
-        paths.push(p.to_string());
+    if let Some(p) = args.get("path") {
+        match p.as_str() {
+            Some(p) => paths.push(p.to_string()),
+            None => return tool_error(id, "check_svg path must be a string"),
+        }
     }
-    if let Some(arr) = args.get("paths").and_then(|v| v.as_arr()) {
-        for item in arr {
-            if let Some(p) = item.as_str() {
-                paths.push(p.to_string());
+    if let Some(value) = args.get("paths") {
+        match value.as_arr() {
+            Some(arr) => {
+                for (index, item) in arr.iter().enumerate() {
+                    match item.as_str() {
+                        Some(p) => paths.push(p.to_string()),
+                        // Never silently drop a requested file: a non-string
+                        // entry is a caller error, not a file to skip.
+                        None => {
+                            return tool_error(
+                                id,
+                                &format!("check_svg paths[{index}] must be a string"),
+                            );
+                        }
+                    }
+                }
             }
+            None => return tool_error(id, "check_svg paths must be an array of strings"),
         }
     }
     for path in &paths {

@@ -4,12 +4,36 @@ on:
   push:
     tags: ["v*"]
 
+# Least privilege: read-only by default; only the publish job may write.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    name: Tag matches Cargo.toml version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag against Cargo.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          cargo_version="$(awk '
+            /^\[package\]/{in_package=1; next}
+            /^\[/{in_package=0}
+            in_package && /^version[[:space:]]*=/{gsub(/["[:space:]]/, "", $3); print $3; exit}
+          ' Cargo.toml)"
+          echo "tag version:   ${tag}"
+          echo "Cargo version: ${cargo_version}"
+          if [ -z "${cargo_version}" ] || [ "${tag}" != "${cargo_version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${cargo_version:-<not found>}"
+            exit 1
+          fi
+
   build:
     name: ${{ matrix.target }}
+    needs: verify
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -73,6 +97,8 @@ jobs:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

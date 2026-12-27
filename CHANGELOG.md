@@ -5,6 +5,23 @@ All notable changes to svgvet are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `<style>` CSS wrapped in CDATA or `<!-- … -->` is now unwrapped before the
+  CSS check, so `@import` / external `url()` there report SEC008 instead of
+  being masked out.
+- External-reference detection (SEC006) now catches scheme variants
+  browsers resolve to external URLs: `https:host`, `https:/host`,
+  `https:\\host`, and backslash protocol-relative forms (`\\host`, `/\host`).
+- Comment/PI scanning follows HTML tokenization: abruptly/incorrectly
+  closed comments (`<!-->`, `<!--->`, `<!-- --!>`) and bogus comments
+  (`<?x>`, `<!…>`) no longer swallow following markup such as `<script>`.
+- MCP `check_svg`: non-string `path` / `paths` entries (or a non-array
+  `paths`) are now an error instead of being silently dropped.
+- CI smoke asserts exit code exactly 1 for the failing examples; the
+  release workflow grants `contents: write` only to the publish job and
+  verifies the tag matches the `Cargo.toml` version before building.
+
 ## [0.1.0] - 2026-12-28
 
 Local prototype, not yet published.
