@@ -96,6 +96,29 @@ fn style_import_and_external_url() {
 }
 
 #[test]
+fn css_escapes_do_not_hide_import_or_url() {
+    // Browsers honour CSS escapes in identifiers and strings, so the
+    // escaped spellings load exactly like the plain forms.
+    let svg = wrap(
+        r##"<style>@\69mport "https://evil.example/a.css"; .a{fill:u\72l(https://evil.example/p.png)} .b{fill:url("https\://evil.example/q.png")}</style><rect class="a" width="9" height="9" style="background:\75rl(https://evil.example/r.png)"/>"##,
+    );
+    let c = codes(&svg);
+    assert_eq!(c.iter().filter(|x| **x == "SEC008").count(), 4, "{c:?}");
+    // Escaped legacy constructs and script URIs are caught too.
+    let svg = wrap(
+        r##"<rect width="9" height="9" fill="red" style="width:expr\65ssion(alert(1));background:url(javascr\69pt:alert(1))"/>"##,
+    );
+    let c = codes(&svg);
+    assert!(c.contains(&"SEC012"), "{c:?}");
+    assert!(c.contains(&"SEC004"), "{c:?}");
+    // Harmless escapes (font name, internal paint server) stay clean.
+    let svg = wrap(
+        r##"<defs><linearGradient id="g"/></defs><style>.a{font-family:\41rial;fill:url(#g)}</style><rect class="a" width="9" height="9"/>"##,
+    );
+    assert!(check_svg("ok.svg", &svg).findings.is_empty());
+}
+
+#[test]
 fn doctype_entity_is_critical() {
     let svg = concat!(
         "<!DOCTYPE svg [ <!ENTITY xxe SYSTEM \"file:///etc/passwd\"> ]>",

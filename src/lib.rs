@@ -677,8 +677,64 @@ fn unwrap_style_css(raw: &str) -> String {
         .replace("-->", " ")
 }
 
+/// Decode CSS escapes (`\69` = `i`, `\:` = `:`) per CSS Syntax, so escaped
+/// spellings like `@\69mport` or `u\72l(…)` — which browsers honour exactly
+/// like the plain forms — cannot slip past the substring checks below.
+fn css_unescape(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut chars = css.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.peek() {
+            None => out.push('\u{fffd}'),
+            Some('\n' | '\r' | '\u{0c}') => {
+                // Backslash-newline is not a valid escape; drop both so the
+                // halves cannot rejoin into a keyword we would miss either.
+                chars.next();
+            }
+            Some(h) if h.is_ascii_hexdigit() => {
+                let mut hex = String::new();
+                while hex.len() < 6 {
+                    match chars.peek() {
+                        Some(h) if h.is_ascii_hexdigit() => {
+                            hex.push(*h);
+                            chars.next();
+                        }
+                        _ => break,
+                    }
+                }
+                // One whitespace after a hex escape is part of the escape.
+                match chars.peek() {
+                    Some('\r') => {
+                        chars.next();
+                        if chars.peek() == Some(&'\n') {
+                            chars.next();
+                        }
+                    }
+                    Some(' ' | '\t' | '\n' | '\u{0c}') => {
+                        chars.next();
+                    }
+                    _ => {}
+                }
+                let cp = u32::from_str_radix(&hex, 16).unwrap_or(0);
+                out.push(
+                    char::from_u32(cp)
+                        .filter(|&c| c != '\0')
+                        .unwrap_or('\u{fffd}'),
+                );
+            }
+            Some(_) => out.push(chars.next().unwrap()),
+        }
+    }
+    out
+}
+
 fn check_css(sink: &mut Sink, css: &str, line: usize, where_: &str) {
-    let lower = css.to_ascii_lowercase();
+    let unescaped = css_unescape(css);
+    let lower = unescaped.to_ascii_lowercase();
     if lower.contains("@import") {
         sink.sec(
             Severity::High,
@@ -698,7 +754,7 @@ fn check_css(sink: &mut Sink, css: &str, line: usize, where_: &str) {
             format!("{where_} uses a legacy scriptable CSS construct (expression/behavior/-moz-binding)"),
         );
     }
-    if normalize_uri(css).contains("javascript:") {
+    if normalize_uri(&unescaped).contains("javascript:") {
         sink.sec(
             Severity::Critical,
             "SEC004",

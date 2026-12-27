@@ -1,6 +1,6 @@
 [package]
 name = "svgvet"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.74"
 description = "AI 生成的 SVG 入库前体检：安全+质量双轴只报不改，JSON+退出码+MCP 供 agent/CI 门禁，界面中英双语 | Vet AI-generated SVG before it enters your repo: security + quality, report-only, bilingual zh/en CLI."

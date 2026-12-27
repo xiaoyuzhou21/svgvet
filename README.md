@@ -149,7 +149,9 @@ say so in their messages. Comments and CDATA are masked out, so a commented
 `<script>` does not fire — with two deliberate exceptions where masking
 would hide live content: inside `<style>`, CDATA and `<!-- … -->` wrappers
 are unwrapped before the CSS check (`@import`/`url()` in there still fire),
-and comment/PI scanning follows HTML tokenization, so abruptly or
+CSS escapes are decoded before checking (so `@\69mport` and `u\72l(…)`
+report like the plain forms), and comment/PI scanning follows HTML
+tokenization, so abruptly or
 incorrectly closed comments (`<!-->`, `<!--->`, `<!-- --!>`) and bogus
 comments (`<?x>`) end where a browser ends them instead of swallowing the
 markup after them. Where XML and HTML parsers disagree, svgvet reports

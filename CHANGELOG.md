@@ -3,6 +3,23 @@
 All notable changes to svgvet are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [0.1.2] - 2026-12-28
+
+### 修复 / Fixed
+
+- CSS 转义不再能藏住外部加载：检查前先按 CSS Syntax 解转义，
+  `@\69mport`、`u\72l(…)`、`url("https\://…")` 这类浏览器照样执行的
+  写法现在报 SEC008（转义的 `expression(` / `javascript:` 同理报
+  SEC012 / SEC004）；无害转义（字体名、`url(#id)` 内部引用）不误报。
+  此前这类文件会得到干净报告——干净报告不等于安全，只报不改口径不变。
+- CSS escapes can no longer hide external loads: CSS is unescaped per
+  CSS Syntax before checking, so `@\69mport`, `u\72l(…)` and
+  `url("https\://…")` — all honoured by browsers — now report SEC008
+  (escaped `expression(` / `javascript:` likewise report SEC012 / SEC004);
+  harmless escapes (font names, internal `url(#id)`) stay clean. Such
+  files previously got a clean report; a clean report is not a safety
+  guarantee, and svgvet still only reports, never rewrites.
+
 ## [0.1.1] - 2026-12-28
 
 ### 新增 / Added
