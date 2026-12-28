@@ -170,7 +170,7 @@ jobs:
               print(f"::error::version mismatch tag={tag} tauri={tauri} cargo={cargo}; bump app version before publishing")
               sys.exit(1)
           inst = sorted(f for f in glob.glob("installers/**/*", recursive=True)
-                        if os.path.isfile(f) and re.search(r"\.(dmg|msi|deb|AppImage)$|-setup\.exe$", f))
+                        if os.path.isfile(f) and os.path.basename(f).startswith(name) and re.search(r"\.(dmg|msi|deb|AppImage)$|-setup\.exe$", f))
           print("installers:", [os.path.basename(f) for f in inst])
           if len(inst) < 4:
               print("::error::fewer than 4 installers built"); sys.exit(1)
@@ -211,7 +211,7 @@ jobs:
           body = rel["body"] or ""
           if "<!-- merged-download-header -->" not in body:
               def find(pat):
-                  return next((n for n in names if re.search(pat, n)), None)
+                  return next((n for n in sorted(names, key=lambda x: not x.startswith(name)) if re.search(pat, n)), None)
               rows = []
               if find(r"_aarch64\.dmg$"):
                   rows.append(f"| macOS（Apple 芯片 M 系列） | `{find(chr(95)+'aarch64.dmg$')}` | 双击打开，把 App 拖进「应用程序」；未签名，首次打开请右键点 App →「打开」 |")
