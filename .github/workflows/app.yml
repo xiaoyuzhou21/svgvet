@@ -2,8 +2,9 @@
 #
 # Integration note: this file lives at app/ci-app.yml in the sample.
 # To enable it, move it to .github/workflows/app.yml unchanged.
-# It is manual-trigger only (workflow_dispatch) and uploads the
-# installers as workflow artifacts; it does not create a Release.
+# Triggered by v* tags (same tag as the CLI release) or manually.
+# The publish job merges installers into the CLI v* Release page
+# (no separate app-v* page) and fails if assets are incomplete.
 #
 # Unsigned on purpose (no certificates bought):
 #   - macOS: ad-hoc signing identity "-" (see tauri.conf.json),
@@ -14,10 +15,21 @@
 name: app
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "合并到的 CLI Release 标签（留空 = v<当前版本>）/ CLI release tag to merge into (empty = v<current version>)"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: app-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -119,3 +131,123 @@ jobs:
             app/src-tauri/target/release/bundle/**/*.AppImage
             app/src-tauri/target/release/bundle/**/*.deb
           if-no-files-found: error
+
+  publish:
+    name: merge installers into CLI release page + completeness gate
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Merge into v* release, regenerate SHA256SUMS, verify completeness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import subprocess, json, os, re, sys, time, hashlib, glob
+          repo = os.environ["GITHUB_REPOSITORY"]; name = repo.split("/")[1]
+          def gh(*a, check=True):
+              r = subprocess.run(["gh", *a], capture_output=True, text=True)
+              if check and r.returncode != 0:
+                  print("GH FAIL", a, r.stderr[:400]); sys.exit(1)
+              return r
+          tauri = json.load(open("app/src-tauri/tauri.conf.json"))["version"]
+          cargo = re.search(r'(?m)^version = "([^"]+)"', open("Cargo.toml").read()).group(1)
+          tag = os.environ.get("INPUT_TAG") or ""
+          if not tag:
+              ref = os.environ.get("GITHUB_REF_NAME", "")
+              tag = ref if re.fullmatch(r"v\d+\.\d+\.\d+", ref) else f"v{tauri}"
+          # Gate: App, CLI and tag versions must agree, else refuse to merge.
+          if tag != f"v{tauri}" or tag != f"v{cargo}":
+              print(f"::error::version mismatch tag={tag} tauri={tauri} cargo={cargo}; bump app version before publishing")
+              sys.exit(1)
+          inst = sorted(f for f in glob.glob("installers/**/*", recursive=True)
+                        if os.path.isfile(f) and re.search(r"\.(dmg|msi|deb|AppImage)$|-setup\.exe$", f))
+          print("installers:", [os.path.basename(f) for f in inst])
+          if len(inst) < 4:
+              print("::error::fewer than 4 installers built"); sys.exit(1)
+          # Wait for the CLI release (release.yml runs in parallel on the same tag).
+          deadline = time.time() + 40 * 60
+          while True:
+              r = gh("release", "view", tag, "-R", repo, "--json", "assets,body,name", check=False)
+              if r.returncode == 0:
+                  rel = json.loads(r.stdout)
+                  cli = [a["name"] for a in rel["assets"] if re.search(r"\.(tar\.gz|zip)$", a["name"])]
+                  if len(cli) >= 4:
+                      break
+              if time.time() > deadline:
+                  print(f"::error::CLI release {tag} with >=4 archives not found within 40min; not complete")
+                  sys.exit(1)
+              print("waiting for CLI release assets..."); time.sleep(60)
+          gh("release", "upload", tag, "-R", repo, "--clobber", *inst)
+          # Regenerate one SHA256SUMS covering every asset on the page.
+          subprocess.run(["rm", "-rf", "verify"], check=True)
+          gh("release", "download", tag, "-R", repo, "-D", "verify", "--clobber")
+          files = sorted(f for f in os.listdir("verify") if f != "SHA256SUMS.txt")
+          lines = [f"{hashlib.sha256(open(os.path.join('verify', f), 'rb').read()).hexdigest()}  {f}" for f in files]
+          open("verify/SHA256SUMS.txt", "w").write("\n".join(lines) + "\n")
+          gh("release", "upload", tag, "-R", repo, "--clobber", "verify/SHA256SUMS.txt")
+          # Completeness gate: required installer kinds + CLI archives + sums coverage.
+          rel = json.loads(gh("release", "view", tag, "-R", repo, "--json", "assets,body,name").stdout)
+          names = [a["name"] for a in rel["assets"]]
+          req = {"macOS dmg": r"_aarch64\.dmg$", "Windows setup.exe": r"-setup\.exe$",
+                 "Linux deb": r"\.deb$", "Linux AppImage": r"\.AppImage$"}
+          missing = [k for k, pat in req.items() if not any(re.search(pat, n) for n in names)]
+          if len([n for n in names if re.search(r"\.(tar\.gz|zip)$", n)]) < 4:
+              missing.append("CLI archives >=4")
+          if sorted(files) != sorted(n for n in names if n != "SHA256SUMS.txt"):
+              missing.append("SHA256SUMS coverage")
+          if missing:
+              print("::error::release incomplete, missing:", missing); sys.exit(1)
+          # Chinese download header on top (idempotent via marker).
+          body = rel["body"] or ""
+          if "<!-- merged-download-header -->" not in body:
+              def find(pat):
+                  return next((n for n in names if re.search(pat, n)), None)
+              rows = []
+              if find(r"_aarch64\.dmg$"):
+                  rows.append(f"| macOS（Apple 芯片 M 系列） | `{find(chr(95)+'aarch64.dmg$')}` | 双击打开，把 App 拖进「应用程序」；未签名，首次打开请右键点 App →「打开」 |")
+              if find(r"_x64\.dmg$"):
+                  rows.append(f"| macOS（Intel 芯片） | `{find(chr(95)+'x64.dmg$')}` | 同上 |")
+              elif find(r"_aarch64\.dmg$"):
+                  rows.append("| macOS（Intel 芯片） | 暂无 Intel 版 App | 可用下方命令行版 |")
+              if find(r"-setup\.exe$"):
+                  rows.append(f"| Windows | `{find('-setup.exe$')}` | 双击安装；SmartScreen 拦截时点「更多信息 → 仍要运行」 |")
+              if find(r"\.msi$"):
+                  rows.append(f"| Windows（MSI，企业部署可选） | `{find('.msi$')}` | 双击安装 |")
+              deb = find(r"\.deb$")
+              if deb:
+                  rows.append(f"| Linux（Ubuntu / Debian） | `{deb}` | `sudo apt install ./{deb}` |")
+              ai = find(r"\.AppImage$")
+              if ai:
+                  rows.append(f"| Linux（其他发行版） | `{ai}` | `chmod +x {ai}` 后运行 |")
+              head = ["<!-- merged-download-header -->", "## 下载（普通用户下这个 👇）", "",
+                      "不用命令行，直接安装桌面 App（中文界面，本地运行、不上传）：", "",
+                      "| 你的电脑 | 下载这个文件 | 怎么装 |", "| --- | --- | --- |", *rows, "",
+                      f"> 🤖 让 AI 帮你装：把这句话发给你的 AI 助手——「帮我从 https://github.com/{repo}/releases/latest 下载适合我电脑的 {name} 桌面 App 安装包并装好」。",
+                      "", "### 开发者 / 命令行版", "",
+                      "本页下方的 `.tar.gz` / `.zip` 是命令行版（开发者、脚本、CI 用），普通用户不用下。"]
+              parts = []
+              if os.path.exists("install.sh"):
+                  parts.append(f"macOS/Linux `curl -fsSL https://raw.githubusercontent.com/{repo}/main/install.sh | sh`")
+              if os.path.exists("install.ps1"):
+                  parts.append(f"Windows PowerShell `irm https://raw.githubusercontent.com/{repo}/main/install.ps1 | iex`")
+              if parts:
+                  head.append("一键安装（命令行版）：" + "；".join(parts) + "。")
+              head += ["校验：下载 `SHA256SUMS.txt` 后运行 `sha256sum -c SHA256SUMS.txt`（macOS：`shasum -a 256 -c SHA256SUMS.txt`），覆盖本页全部资产。",
+                       "", "---", ""]
+              open("notes.md", "w").write("\n".join(head) + body)
+              title = rel["name"]
+              if "桌面 App" not in title:
+                  title = title.replace(" | ", "（含桌面 App）| ", 1) if " | " in title else title + "（含桌面 App）"
+              gh("release", "edit", tag, "-R", repo, "--title", title, "--notes-file", "notes.md", "--latest")
+          print(f"OK {repo} {tag}: {len(names)} assets on one page, gate passed")
+          PYEOF
