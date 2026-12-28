@@ -1,5 +1,13 @@
 # svgvet
 
+> 🧭 **One entry point**: this tool is now collected under
+> [vetkit](https://github.com/xiaoyuzhou21/vetkit) (one binary + one MCP server +
+> one routing Skill, with the full tool index and install guide).
+> This repo stays and remains usable; maintenance is now a slower weekly pass —
+> bug fixes and real-world reports still welcome. Main line:
+> [pipefit](https://github.com/xiaoyuzhou21/pipefit) · Featured:
+> [unpackvet](https://github.com/xiaoyuzhou21/unpackvet).
+
 **Before AI-generated SVG enters your repo: vet it on two axes — security and quality. Report only, never rewrites.**
 
 **🌐 语言 / Language：[中文说明](README.zh-CN.md) · [English](README.md) · [中文演示](demo/README.zh-CN.md) · [拖放演示页 demo/index.html](demo/index.html)** · CLI 中文界面：`svgvet --lang zh --help`（默认跟随 locale）

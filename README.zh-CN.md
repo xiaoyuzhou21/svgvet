@@ -1,5 +1,10 @@
 # svgvet
 
+> 🧭 **统一入口**：这个小工具现在收在 [vetkit](https://github.com/xiaoyuzhou21/vetkit) 一个入口里
+> （一个二进制 + 一个 MCP 服务器 + 一个路由 Skill，全部工具清单与安装方法都在里面）。
+> 本仓保留、照常可用，维护降频为周巡检，修 bug 和真实反馈照样欢迎。
+> 主线在 [pipefit](https://github.com/xiaoyuzhou21/pipefit)，主推 [unpackvet](https://github.com/xiaoyuzhou21/unpackvet)。
+
 **AI 生成的 SVG 入库前，先过双轴审查：安全轴 + 质量轴。只报不改，绝不重写你的文件。**
 
 **🌐 语言 / Language：[中文说明](README.zh-CN.md) · [English](README.md) · [中文演示](demo/README.zh-CN.md) · [拖放演示页 demo/index.html](demo/index.html)** · CLI 中文界面：`svgvet --lang zh --help`（默认跟随 locale）
