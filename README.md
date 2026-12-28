@@ -191,3 +191,8 @@ before something enters your repo or leaves your machine:
 
 MIT © Alejandro. See [SECURITY.md](SECURITY.md),
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## MCP Registry
+
+- MCP Registry name: `mcp-name: io.github.xiaoyuzhou21/svgvet`
+- 作为 MCP 服务器运行 / Run as an MCP server (stdio): `svgvet mcp`

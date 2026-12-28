@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xiaoyuzhou21/svgvet",
+  "title": "svgvet",
+  "description": "Vet AI-generated SVG before it enters your repo: security and quality, report-only.",
+  "version": "0.1.2",
+  "repository": {
+    "url": "https://github.com/xiaoyuzhou21/svgvet",
+    "source": "github",
+    "id": "1514059584"
+  },
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "svgvet",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
