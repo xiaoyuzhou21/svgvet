@@ -23,6 +23,12 @@ $ echo $?
 1
 ```
 
+## 桌面 App（不用命令行，直接安装）
+
+把 SVG 文件拖进窗口，安全轴（脚本/事件/外链/SMIL…）+ 质量轴（viewBox/空路径/内嵌位图…）双查，中文报告带行号。只报不改、不上传。
+
+**[⬇️ 下载桌面 App（app-v0.1.2）](https://github.com/xiaoyuzhou21/svgvet/releases/tag/app-v0.1.2)**：macOS `.dmg` / Windows `setup.exe` / Linux `.deb`（另有免安装 AppImage），双击安装即可，不用解压 tar.gz。未签名（没买证书）：macOS 首次右键点 App → 打开；Windows 点「更多信息 → 仍要运行」。Intel Mac 暂未覆盖。说明见 [app/README.md](app/README.md)。
+
 ## 安装（一键 / 让 AI 装 / 手动）
 
 macOS / Linux 一行搞定（自动识别系统、校验 SHA256、装到 `~/.local/bin`，不用 sudo）：

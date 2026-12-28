@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    },
+    "windows": [
+      {
+        "dragDropEnabled": true,
+        "height": 760,
+        "label": "main",
+        "minHeight": 560,
+        "minWidth": 640,
+        "resizable": true,
+        "title": "svgvet · SVG 入库前体检",
+        "width": 920
+      }
+    ],
+    "withGlobalTauri": true
+  },
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "bundle": {
+    "active": true,
+    "category": "Utility",
+    "externalBin": [
+      "binaries/svgvet"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "longDescription": "把 SVG 拖进来做安全+质量双轴体检：脚本、事件处理、外部引用、SMIL、viewBox、空路径等，只报不改、不上传。不是清洗器，不保证绝对安全。",
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "publisher": "xiaoyuzhou21",
+    "shortDescription": "SVG 安全+质量双轴体检（只报不改）",
+    "targets": [
+      "app",
+      "dmg",
+      "nsis",
+      "appimage",
+      "deb"
+    ]
+  },
+  "identifier": "com.xiaoyuzhou21.svgvet",
+  "mainBinaryName": "svgvet-app",
+  "productName": "svgvet",
+  "version": "0.1.2"
+}

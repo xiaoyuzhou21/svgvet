@@ -24,6 +24,12 @@ $ echo $?
 1
 ```
 
+## Desktop app (no command line, direct install)
+
+Drag an SVG in for a two-axis vet: security (script, handlers, external refs, SMIL…) and quality (viewBox, empty paths, embedded rasters…). Report-only, never rewrites.
+
+**[⬇️ Download the desktop app (app-v0.1.2)](https://github.com/xiaoyuzhou21/svgvet/releases/tag/app-v0.1.2)**: macOS `.dmg` / Windows `setup.exe` / Linux `.deb` (plus a portable AppImage) — double-click to install, no tar.gz unpacking. Unsigned build (no certificate bought): macOS right-click → Open on first launch; Windows SmartScreen → More info → Run anyway. Intel Mac not covered yet. See [app/README.md](app/README.md) (Chinese).
+
 ## Install (one line / let your AI do it / manual)
 
 macOS / Linux, one line (detects OS/arch, verifies SHA256, installs to `~/.local/bin`, no sudo):
