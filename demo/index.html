@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>svgvet 演示 — AI 生成 SVG 入库前双轴审查（本地）</title>
+<style>
+  :root{color-scheme:light dark;--fg:#1a1d23;--bg:#f6f7f9;--card:#fff;--muted:#5a6478;
+        --border:#e2e6ee;--accent:#2456c8;--bad:#b3261e;--warn:#9a6200;--ok:#137333;
+        --bad-bg:#fdecea;--warn-bg:#fff4e0;--ok-bg:#e6f4ea;--code-bg:#eef1f7}
+  @media (prefers-color-scheme:dark){
+    :root{--fg:#e8eaed;--bg:#14161a;--card:#1d2026;--muted:#9aa0aa;--border:#333842;
+          --accent:#8ab4ff;--bad:#ff8a80;--warn:#ffd54f;--ok:#81c784;
+          --bad-bg:#3a2321;--warn-bg:#38300f;--ok-bg:#1e3325;--code-bg:#262b33}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--fg);line-height:1.6}
+  main{max-width:880px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:26px;margin:8px 0 4px}
+  h2{font-size:18px;margin:24px 0 8px}
+  .sub{color:var(--muted);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+        padding:16px;margin-bottom:16px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .row.end{justify-content:flex-end}
+  button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:8px;
+         padding:9px 16px;font-size:14px;cursor:pointer;min-height:44px}
+  @media (prefers-color-scheme:dark){button{color:#0b1220}}
+  button.secondary{background:var(--code-bg);color:var(--fg)}
+  #drop{border:2px dashed var(--border);border-radius:12px;padding:28px 16px;text-align:center;
+        cursor:pointer;color:var(--muted)}
+  #drop.over{border-color:var(--accent);color:var(--fg)}
+  #drop b{color:var(--fg);font-size:16px}
+  textarea{width:100%;min-height:120px;padding:10px;border:1px solid var(--border);
+           border-radius:8px;background:var(--card);color:var(--fg);
+           font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .privacy{display:flex;gap:8px;background:var(--ok-bg);border-radius:12px;
+           padding:10px 12px;font-size:14px;margin-top:12px}
+  .verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .badge{font-size:19px;font-weight:800;border-radius:999px;padding:6px 18px;white-space:nowrap}
+  .badge.bad{background:var(--bad-bg);color:var(--bad)}
+  .badge.warn{background:var(--warn-bg);color:var(--warn)}
+  .badge.ok{background:var(--ok-bg);color:var(--ok)}
+  .src{color:var(--muted);font-size:14px;word-break:break-all;min-width:0}
+  .scorewrap{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}
+  .score{font-size:38px;font-weight:800;line-height:1}
+  .score small{font-size:15px;color:var(--muted);font-weight:400}
+  .bar{flex:1 1 180px;height:10px;background:var(--code-bg);border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:100%;transition:width .3s}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+  @media (min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--code-bg);border-radius:12px;padding:10px 12px;min-width:0}
+  .stat .k{font-size:12px;color:var(--muted)}
+  .stat .v{font-size:18px;font-weight:700}
+  .finding{border:1px solid var(--border);border-left-width:6px;border-radius:12px;
+           padding:10px 14px;margin-top:10px;overflow-wrap:anywhere;font-size:14px}
+  .finding.critical{border-left-color:var(--bad)}
+  .finding.high{border-left-color:var(--warn)}
+  .finding.warn{border-left-color:var(--border)}
+  .sev{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;margin-right:6px;white-space:nowrap}
+  .sev.critical{background:var(--bad-bg);color:var(--bad)}
+  .sev.high{background:var(--warn-bg);color:var(--warn)}
+  .sev.warn{background:var(--code-bg);color:var(--muted)}
+  code{background:var(--code-bg);padding:1px 5px;border-radius:4px;
+       font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  .clean{background:var(--ok-bg);border-radius:12px;padding:12px 14px;margin-top:10px}
+  .note{color:var(--muted);font-size:13.5px;line-height:1.7}
+  #preview{max-width:220px;max-height:220px;border:1px solid var(--border);
+           border-radius:12px;background:#fff;padding:8px}
+  @media (max-width:560px){
+    main{padding:16px 12px 48px}h1{font-size:22px}
+    button{flex:1 1 auto}.row.end button{flex:0 0 auto}
+    .badge{font-size:16px}.score{font-size:32px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="row end"><button class="secondary" id="lang-toggle" type="button">English</button></div>
+  <h1 id="t-h1">svgvet 演示：SVG 入库前先审查</h1>
+  <p class="sub" id="t-sub">AI 生成的 SVG 可能藏着 <code>&lt;script&gt;</code>、<code>onload=</code>、
+  追踪像素外链、XXE 实体，也可能只是坏了：散文粘在标记外、坐标 <code>NaN</code>、没 <code>viewBox</code>。
+  svgvet 按<strong>安全轴 + 质量轴</strong>双轴审查，只报不改。</p>
+
+  <div class="card">
+    <h2 id="t-samples-h" style="margin-top:0">一键试三个样例</h2>
+    <div class="row">
+      <button type="button" id="btn-good">① 干净的（应放行）</button>
+      <button type="button" id="btn-evil" class="secondary">② 藏了攻击的（应拦截）</button>
+      <button type="button" id="btn-broken" class="secondary">③ 聊天粘坏的（质量问题）</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="t-own-h" style="margin-top:0">审查你自己的 .svg</h2>
+    <div id="drop" role="button" tabindex="0">
+      <b id="t-drop-b">把 .svg 文件拖到这里</b><br>
+      <span id="t-drop-s">或点这里从「文件」App 里选一个（手机也行）</span>
+    </div>
+    <input type="file" id="file" accept=".svg,image/svg+xml,text/plain" hidden>
+    <div class="privacy"><span aria-hidden="true">🔒</span><span id="t-privacy"><b>文件不上传。</b>
+      解析全程在你这台设备的浏览器本地完成，本页离线可用、不联网、不收集任何数据；
+      有安全发现时连预览图都不渲染，避免外链被加载。</span></div>
+    <p class="note" id="t-paste-h" style="margin-bottom:6px">也可以直接粘贴 SVG 源码：</p>
+    <textarea id="paste" spellcheck="false" placeholder="&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 64 64&quot;&gt;…&lt;/svg&gt;"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button type="button" id="btn-paste">审查粘贴的内容</button>
+    </div>
+  </div>
+
+  <section class="card" id="report" hidden aria-live="polite">
+    <div id="report-body"></div>
+  </section>
+
+  <p class="note" id="t-scope"><b>范围说明（不夸大）：</b>演示为简化版——本页在浏览器里复刻了 CLI
+  检查规则的一个子集（代码 SEC/QUA 与 CLI 对齐），完整检查用 CLI：
+  <code>svgvet check 文件.svg --lang zh</code>（含 JSON 输出、退出码、批量与 MCP）。
+  页面上的 0–100 分是演示评分，不是 CLI 输出。svgvet 是扫描器不是净化器，
+  「通过」只代表未发现已知问题模式，不保证绝对安全。</p>
+  <p class="note" id="t-project">svgvet 是独立的 MIT 开源项目：
+    <a href="https://github.com/xiaoyuzhou21/svgvet">github.com/xiaoyuzhou21/svgvet</a>。
+    本页为单文件离线演示，无外部资源。</p>
+</main>
+
+<script>
+"use strict";
+/* ============ 检查逻辑（CLI 子集，代码与 CLI 对齐） ============ */
+function lineIndex(text){
+  const starts=[0];
+  for(let i=0;i<text.length;i++) if(text[i]==="\n") starts.push(i+1);
+  return idx=>{ let lo=0,hi=starts.length-1;
+    while(lo<hi){ const mid=(lo+hi+1)>>1; if(starts[mid]<=idx) lo=mid; else hi=mid-1; }
+    return lo+1; };
+}
+function maskCommentsCdata(text){
+  const blank=s=>s.replace(/[^\n]/g," ");
+  return text.replace(/<!--[\s\S]*?-->/g,blank)
+             .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g,blank);
+}
+function normalizeUri(raw){
+  let s=String(raw), prev;
+  do{ prev=s;
+    s=s.replace(/&#x([0-9a-fA-F]+);?/g,(m,h)=>String.fromCodePoint(parseInt(h,16)||0))
+       .replace(/&#(\d+);?/g,(m,d)=>String.fromCodePoint(parseInt(d,10)||0))
+       .replace(/&(colon|Tab|NewLine|amp);/g,(m,e)=>({colon:":",Tab:"\t",NewLine:"\n",amp:"&"}[e]));
+  }while(s!==prev);
+  return s.replace(/[\s\u0000-\u001f\u007f]/g,"").toLowerCase();
+}
+function cssUnescape(css){
+  return css.replace(/\\([0-9a-fA-F]{1,6})\s?/g,(m,h)=>String.fromCodePoint(parseInt(h,16)||0xfffd))
+            .replace(/\\(.)/g,"$1");
+}
+const DRAWING=["path","rect","circle","ellipse","line","polyline","polygon","text","image","use"];
+const SHAPES=["path","rect","circle","ellipse","line","polyline","polygon"];
+const VOID=["br","hr","img","input","meta","link","area","base","col","embed","source","track","wbr"];
+
+function checkSvg(content){
+  const F=[]; // {axis,sev,code,line,zh,en}
+  const sec=(sev,code,line,zh,en)=>F.push({axis:"security",sev,code,line,zh,en});
+  const qua=(sev,code,line,zh,en)=>F.push({axis:"quality",sev,code,line,zh,en});
+  const lineOf=lineIndex(content);
+  const masked=maskCommentsCdata(content);
+  const lower=masked.toLowerCase();
+
+  if(!content.trim()){
+    qua("high","QUA012",1,"文件为空","file is empty");
+    return finish(F);
+  }
+  const bytes=new Blob([content]).size;
+  if(bytes>5000000) qua("high","QUA015",1,
+    "文件 "+Math.round(bytes/1024)+" KB；这么大的 AI 生成 SVG 通常嵌了位图或失控的路径数据",
+    "file is "+Math.round(bytes/1024)+" KB; AI-generated SVG this large usually embeds raster data or runaway path data");
+  else if(bytes>1000000) qua("warn","QUA015",1,
+    "文件 "+Math.round(bytes/1024)+" KB；检查是否嵌了位图 / 路径数据膨胀",
+    "file is "+Math.round(bytes/1024)+" KB; check for embedded raster / bloated path data");
+
+  // 散文 / 代码围栏
+  const fence=masked.indexOf("```");
+  if(fence>=0) qua("high","QUA011",lineOf(fence),
+    "文件里混了 markdown 代码围栏（```）；这是聊天输出，不是干净的 .svg",
+    "markdown code fence (```) mixed into the file; this is chat output, not a clean .svg");
+  const firstLt=masked.indexOf("<");
+  if(firstLt>0 && masked.slice(0,firstLt).trim()) qua("high","QUA011",1,
+    "第一个标签前有散文；文件不以 XML/SVG 开头",
+    "prose before the first tag; the file does not start with XML/SVG");
+
+  // DOCTYPE / ENTITY / PI
+  const dtRe=/<!DOCTYPE[^>\[]*(?:\[[\s\S]*?\])?\s*>|<!ENTITY[^>]*>/gi;
+  let m;
+  while((m=dtRe.exec(masked))){
+    const up=m[0].toUpperCase(), line=lineOf(m.index);
+    if(up.includes("<!ENTITY")||up.includes(" ENTITY ")||up.includes("\nENTITY"))
+      sec("critical","SEC009",line,
+        "DOCTYPE 声明了 ENTITY（XML 解析器中的 XXE / 实体膨胀风险）",
+        "DOCTYPE declares ENTITY (XXE / entity-expansion risk in XML parsers)");
+    else if(up.includes("SYSTEM")||up.includes("PUBLIC"))
+      sec("high","SEC011",line,
+        "DOCTYPE 引用了外部 DTD（SYSTEM/PUBLIC）",
+        "DOCTYPE references an external DTD (SYSTEM/PUBLIC)");
+    else sec("warn","SEC009",line,
+        "存在 DOCTYPE；普通 SVG 不需要它，有些解析器处理不安全",
+        "DOCTYPE present; plain SVG needs none, and some parsers handle it unsafely");
+  }
+  const piRe=/<\?xml-stylesheet[\s\S]*?\?>/gi;
+  while((m=piRe.exec(masked)))
+    sec("high","SEC010",lineOf(m.index),
+      "xml-stylesheet 处理指令会加载外部样式表",
+      "xml-stylesheet processing instruction loads an external stylesheet");
+
+  // 裸 &
+  const ampRe=/&(?!(amp|lt|gt|quot|apos);|#[0-9a-zA-Z]+;)/g;
+  while((m=ampRe.exec(masked)))
+    qua("high","QUA009",lineOf(m.index),
+      "裸 & 不是合法 XML；应转义为 &amp;",
+      "bare & is not valid XML; escape it as &amp;");
+
+  // CSS 检查（style 元素 + style 属性共用）
+  function checkCss(css,line,whereZh,whereEn){
+    const un=cssUnescape(css), lc=un.toLowerCase();
+    if(lc.includes("@import")) sec("high","SEC008",line,
+      whereZh+" 使用了 @import（加载外部样式表）",
+      whereEn+" uses @import (external stylesheet load)");
+    if(lc.includes("expression(")||lc.includes("behavior:")||lc.includes("-moz-binding"))
+      sec("high","SEC012",line,
+        whereZh+" 使用了旧式可脚本化 CSS（expression/behavior/-moz-binding）",
+        whereEn+" uses a legacy scriptable CSS construct (expression/behavior/-moz-binding)");
+    if(normalizeUri(un).includes("javascript:")) sec("critical","SEC004",line,
+      whereZh+" 含有 javascript: URI", whereEn+" contains a javascript: URI");
+    const urlRe=/url\(([^)]*)\)/g; let u;
+    while((u=urlRe.exec(lc))){
+      const target=u[1].trim().replace(/^["']|["']$/g,"");
+      const v=normalizeUri(target);
+      if(v.startsWith("#")||!v) continue;
+      if(v.startsWith("data:")) sec("high","SEC008",line,
+        whereZh+" 通过 CSS url() 嵌入了 data: URI",
+        whereEn+" embeds a data: URI via CSS url()");
+      else sec("high","SEC008",line,
+        whereZh+" 通过 CSS url("+target+") 加载外部资源",
+        whereEn+" loads an external resource via CSS url("+target+")");
+    }
+  }
+  // <style> 元素内容（从原文取，解开 CDATA/注释包裹）
+  const styleRe=/<style(?=[\s>\/])[^>]*>([\s\S]*?)<\/style\s*>/gi;
+  let hasStyle=false;
+  while((m=styleRe.exec(content))){
+    hasStyle=true;
+    const css=m[1].replace(/<!\[CDATA\[|\]\]>|<!--|--!?>/g," ");
+    checkCss(css,lineOf(m.index),"<style> 元素","<style> element");
+    collectCssRefs(css,lineOf(m.index));
+  }
+
+  const ids=new Map(), internalRefs=[];
+  function collectCssRefs(css,line){
+    const re=/url\(#([^)"'\s]+)/g; let r;
+    while((r=re.exec(css))) internalRefs.push([r[1],line]);
+  }
+  function checkUriAttr(tag,attr,raw,line){
+    const v=normalizeUri(raw), shown=raw.trim().slice(0,80);
+    if(v.startsWith("javascript:")||v.startsWith("vbscript:")||v.startsWith("livescript:")){
+      sec("critical","SEC004",line,
+        "<"+tag+"> "+attr+" 使用脚本 URI：\""+shown+"\"",
+        "<"+tag+"> "+attr+" uses a script URI: \""+shown+"\""); return;
+    }
+    if(v.startsWith("data:")){
+      const media=v.slice(5).split(/[;,]/)[0];
+      if(["text/html","image/svg+xml","application/xhtml+xml","text/javascript","application/javascript"].includes(media))
+        sec("critical","SEC005",line,
+          "<"+tag+"> "+attr+" 嵌入了 data:"+media+" 文档",
+          "<"+tag+"> "+attr+" embeds a data:"+media+" document");
+      else if(["image/png","image/jpeg","image/gif","image/webp","image/avif"].includes(media))
+        sec("warn","SEC005",line,
+          "<"+tag+"> "+attr+" 嵌入了 data:"+media+" 位图（确认载荷真是该类型）",
+          "<"+tag+"> "+attr+" embeds a data:"+media+" raster (verify the payload really is that type)");
+      else sec("high","SEC005",line,
+        "<"+tag+"> "+attr+" 使用了 data: URI（"+media+"）",
+        "<"+tag+"> "+attr+" uses a data: URI ("+media+")");
+      return;
+    }
+    const external=/^(https?|file|ftp|blob|wss?):/.test(v)||v.startsWith("//")||
+      v.startsWith("\\\\")||v.startsWith("/\\")||v.startsWith("\\/");
+    if(external){
+      if(tag==="a") sec("warn","SEC006",line,
+        "<a> 链接到外部 URL：\""+shown+"\"",
+        "<a> links to an external URL: \""+shown+"\"");
+      else sec("high","SEC006",line,
+        "<"+tag+"> "+attr+" 引用外部资源：\""+shown+"\"（追踪 / 供应链 / 离线失效）",
+        "<"+tag+"> "+attr+" references an external resource: \""+shown+"\" (tracking / supply-chain / offline breakage)");
+      return;
+    }
+    if(v && !v.startsWith("#") && !v.includes(":") && (v.includes(".")||v.includes("/")) &&
+       ["use","image","feimage","script","link"].includes(tag))
+      sec("high","SEC006",line,
+        "<"+tag+"> "+attr+" 引用了另一个文件：\""+shown+"\"（不自包含；SVG 用到别处可能解析不到）",
+        "<"+tag+"> "+attr+" references another file: \""+shown+"\" (not self-contained; may not resolve where the SVG is used)");
+  }
+
+  // 标签扫描
+  const tagRe=/<(\/?)([A-Za-z][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  const tags=[];
+  while((m=tagRe.exec(masked))){
+    const attrs={};
+    const attrRe=/([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+    let a;
+    while((a=attrRe.exec(m[3]))) attrs[a[1].toLowerCase()]=a[2]??a[3]??a[4]??"";
+    tags.push({closing:!!m[1],name:m[2].toLowerCase().split(":").pop(),
+               attrs,selfClosing:!!m[4]||/\/\s*$/.test(m[3]),
+               line:lineOf(m.index),end:m.index+m[0].length});
+  }
+  // </svg> 后尾巴
+  const rootClose=[...tags].reverse().find(t=>t.closing&&t.name==="svg");
+  if(rootClose && masked.slice(rootClose.end).trim())
+    qua("high","QUA011",lineOf(rootClose.end),
+      "</svg> 之后还有内容（散文或第二个文档）",
+      "trailing content after </svg> (prose or a second document)");
+
+  let root=null, hasTitle=false; const drawing=[];
+  for(const tag of tags){
+    if(tag.closing) continue;
+    const local=tag.name;
+    if(local==="svg"&&!root) root=tag;
+    if(local==="title") hasTitle=true;
+    if(DRAWING.includes(local)) drawing.push(tag);
+
+    if(local==="script") sec("critical","SEC001",tag.line,
+      "<script> 脚本元素：SVG 作为文档打开时会执行脚本",
+      "<script> element: executes when the SVG is opened as a document");
+    else if(local==="foreignobject") sec("critical","SEC002",tag.line,
+      "<foreignObject> 在 SVG 内嵌入任意 HTML",
+      "<foreignObject> embeds arbitrary HTML inside the SVG");
+    else if(local==="iframe") sec("critical","SEC010",tag.line,
+      "<iframe> 嵌入外部文档","<iframe> embeds an external document");
+    else if(["embed","object","form","base","handler","listener"].includes(local))
+      sec("high","SEC010",tag.line,
+        "<"+local+"> 是嵌入/交互元素，不该出现在静态 SVG 素材里",
+        "<"+local+"> is an embedding/interactive element that does not belong in a static SVG asset");
+    else if(local==="link") sec("high","SEC010",tag.line,
+      "<link> 加载外部资源（如样式表）","<link> loads an external resource (e.g. stylesheet)");
+    else if(local==="meta"){
+      if((tag.attrs["http-equiv"]||"").toLowerCase().includes("refresh"))
+        sec("high","SEC010",tag.line,
+          "<meta http-equiv=\"refresh\"> 作为文档打开时会跳转",
+          "<meta http-equiv=\"refresh\"> redirects when opened as a document");
+      else sec("warn","SEC010",tag.line,"SVG 内有 <meta> 元素","<meta> element inside SVG");
+    }
+    else if(["video","audio","source","track"].includes(local))
+      sec("warn","SEC010",tag.line,
+        "<"+local+"> 媒体元素在 SVG 内；外部媒体不会随素材走",
+        "<"+local+"> media element inside SVG; external media will not travel with the asset");
+
+    if(["animate","set","animatetransform","animatemotion","mpath"].includes(local)){
+      const an=(tag.attrs.attributename||"").toLowerCase();
+      const values=["values","to","from","by"].map(k=>tag.attrs[k]||"").join(";");
+      const nv=normalizeUri(values);
+      if(an==="href"||an==="xlink:href") sec("critical","SEC007",tag.line,
+        "<"+local+"> 对 href 做 SMIL 动画（加载后可偷换链接目标，例如换成脚本 URI）",
+        "<"+local+"> animates href (SMIL can swap a link target after load, e.g. to a script URI)");
+      else if(nv.includes("javascript:")||nv.includes("data:text/html"))
+        sec("critical","SEC007",tag.line,
+          "<"+local+"> 动画目标是脚本/data URI",
+          "<"+local+"> animates toward a script/data URI");
+      else sec("warn","SEC007",tag.line,
+        "<"+local+"> SMIL 动画：各渲染器与净化器行为不一；确认是有意为之",
+        "<"+local+"> SMIL animation: behaviour differs across renderers and sanitizers; confirm it is intended");
+    }
+
+    for(const [attr,value] of Object.entries(tag.attrs)){
+      if(/^on[a-z]+$/.test(attr)) sec("critical","SEC003",tag.line,
+        "<"+local+"> 带事件处理属性 "+attr+"=（内联脚本）",
+        "<"+local+"> has event-handler attribute "+attr+"= (inline script)");
+      if(["href","xlink:href","src","action","formaction","poster"].includes(attr) ||
+         (attr==="data"&&local==="object"))
+        checkUriAttr(local,attr,value,tag.line);
+      if(attr==="style") checkCss(value,tag.line,"<"+local+"> style 属性","<"+local+"> style attribute");
+      if(attr==="xlink:href") qua("warn","QUA017",tag.line,
+        "<"+local+"> 使用已废弃的 xlink:href；SVG2 写法是 plain href",
+        "<"+local+"> uses deprecated xlink:href; plain href is the SVG2 form");
+      for(const tok of value.split(/[^A-Za-z0-9+-]+/)){
+        if(/^[+-]?(nan|infinity)$/i.test(tok)){
+          qua("high","QUA003",tag.line,
+            "<"+local+"> "+(attr==="viewbox"?"viewBox":attr)+" 含有 "+tok+"：非有限坐标，渲染器会丢弃或错位该形状",
+            "<"+local+"> "+(attr==="viewbox"?"viewBox":attr)+" contains "+tok+": non-finite coordinate, renderers drop or misplace the shape");
+          break;
+        }
+      }
+      const nv=value.trim().toLowerCase();
+      if(nv.startsWith("data:image/")&&nv.includes(";base64"))
+        qua(value.length>100000?"high":"warn","QUA008",tag.line,
+          "<"+local+"> 嵌入了 base64 位图（属性约 "+(value.length>=1024?Math.round(value.length/1024)+" KB":value.length+" B")+"）；这 SVG 是位图的包装，不是矢量图",
+          "<"+local+"> embeds a base64 raster image (~"+(value.length>=1024?Math.round(value.length/1024)+" KB":value.length+" B")+" of attribute); the SVG is a wrapper around a bitmap, not vector art");
+      if(attr==="id"&&value){
+        if(ids.has(value)) qua("warn","QUA013",tag.line,
+          "id \""+value+"\" 重复（首次定义在第 "+ids.get(value)+" 行）；url(#…) 引用变得含糊",
+          "duplicate id \""+value+"\" (first defined on line "+ids.get(value)+"); url(#…) references become ambiguous");
+        else ids.set(value,tag.line);
+      }
+      if((attr==="href"||attr==="xlink:href")&&value.trim().startsWith("#"))
+        internalRefs.push([value.trim().slice(1),tag.line]);
+      const urlRe=/url\(#([^)"'\s]+)/g; let r;
+      while((r=urlRe.exec(value))) internalRefs.push([r[1],tag.line]);
+    }
+
+    if(local==="path"){
+      const d=(tag.attrs.d||"").trim();
+      if(!d) qua("high","QUA005",tag.line,
+        "<path> 的 d 为空或缺失：什么都不画",
+        "<path> has an empty or missing d attribute: it draws nothing");
+      else if(!/[LHVCSQTAZ]/i.test(d.replace(/M/gi,""))) qua("warn","QUA005",tag.line,
+        "<path> 的 d 只有 moveto 命令：画不出可见内容",
+        "<path> d contains only moveto commands: it draws nothing visible");
+    }
+    if(local==="text") qua("warn","QUA007",tag.line,
+      "活 <text>：渲染取决于使用处可用的字体；外观须固定时请转轮廓",
+      "live <text>: rendering depends on fonts available where the SVG is used; outline it if the look must be fixed");
+  }
+
+  // 根元素
+  if(!root) qua("high","QUA012",1,"没找到 <svg> 根元素","no <svg> root element found");
+  else{
+    const ns=root.attrs.xmlns;
+    if(ns===undefined) qua("warn","QUA001",root.line,
+      "根 <svg> 缺 xmlns=\"http://www.w3.org/2000/svg\"；独立使用（如作 <img>）可能不渲染",
+      "root <svg> is missing xmlns=\"http://www.w3.org/2000/svg\"; standalone use (e.g. as <img>) may not render");
+    else if(ns.trim()!=="http://www.w3.org/2000/svg") qua("high","QUA001",root.line,
+      "根 <svg> 的 xmlns 是 \""+ns+"\"，不是 SVG 命名空间",
+      "root <svg> xmlns is \""+ns+"\", not the SVG namespace");
+    const vb=root.attrs.viewbox;
+    if(vb===undefined) qua("warn","QUA002",root.line,
+      "根 <svg> 没有 viewBox：缩放到其它尺寸不干净",
+      "root <svg> has no viewBox: it will not scale cleanly to other sizes");
+    else{
+      const parts=vb.split(/[\s,]+/).filter(Boolean).map(Number);
+      if(parts.length!==4||parts.some(n=>!Number.isFinite(n))||parts[2]<=0||parts[3]<=0)
+        qua("high","QUA002",root.line,
+          "viewBox \""+vb+"\" 畸形（要四个有限数字，宽/高 > 0）",
+          "viewBox \""+vb+"\" is malformed (want four finite numbers, width/height > 0)");
+    }
+    for(const dim of ["width","height"]){
+      const v=root.attrs[dim];
+      if(v!==undefined){
+        const n=parseFloat(v);
+        if(Number.isFinite(n)&&n<=0) qua("warn","QUA020",root.line,
+          "根 <svg> "+dim+"=\""+v+"\" 为零/负数：素材渲染尺寸为零",
+          "root <svg> "+dim+"=\""+v+"\" is zero/negative: the asset renders at no size");
+      }
+    }
+    if(!hasTitle) qua("warn","QUA016",root.line,
+      "没有 <title>：读屏软件和素材库拿不到这个 SVG 的名字",
+      "no <title>: screen readers and asset libraries get no name for this SVG");
+  }
+
+  // 空画 / 全隐形
+  if(root&&drawing.length===0) qua("high","QUA004",root.line,
+    "没有绘制元素（path/rect/circle/…/text/image/use）：SVG 渲染为空白",
+    "no drawing elements (path/rect/circle/…/text/image/use): the SVG renders blank");
+  else if(drawing.length&&!hasStyle){
+    const shapes=drawing.filter(t=>SHAPES.includes(t.name));
+    const nonShapeVisible=drawing.some(t=>!SHAPES.includes(t.name));
+    if(shapes.length&&!nonShapeVisible){
+      const invisible=t=>{
+        const style=(t.attrs.style||"").toLowerCase().replace(/\s/g,"");
+        if(style.includes("display:none")||style.includes("visibility:hidden")||
+           /(^|;)opacity:0(\.0*)?(;|$)/.test(style)) return true;
+        if(["0","0.0"].includes(t.attrs.opacity)||t.attrs.display==="none"||
+           ["hidden","collapse"].includes(t.attrs.visibility)) return true;
+        const fillNone=(t.attrs.fill||"").trim().toLowerCase()==="none"||style.includes("fill:none");
+        const stroke=(t.attrs.stroke||"").trim().toLowerCase();
+        const strokeVisible=stroke?stroke!=="none"
+          :(style.includes("stroke:")&&!style.includes("stroke:none"));
+        if(t.name==="line"||t.name==="polyline") return !strokeVisible;
+        return fillNone&&!strokeVisible;
+      };
+      if(shapes.every(invisible)) qua("warn","QUA006",shapes[0].line,
+        "每个形状都是 fill:none 且无可见描边（或全透明/隐藏）：SVG 大概渲染为空白",
+        "every shape is fill:none with no visible stroke (or fully transparent/hidden): the SVG likely renders blank");
+    }
+  }
+
+  // 断裂的内部引用
+  const seen=new Set();
+  for(const [id,line] of internalRefs)
+    if(!ids.has(id)&&!seen.has(id)){ seen.add(id);
+      qua("warn","QUA019",line,
+        "引用 #"+id+" 在文件里没有对应 id（渐变/滤镜/use 断裂）",
+        "reference to #"+id+" has no matching id in the file (broken gradient/filter/use)"); }
+
+  // 标签配平（粗查）
+  const stack=[];
+  for(const tag of tags){
+    if(tag.closing){
+      const pos=stack.map(t=>t.name).lastIndexOf(tag.name);
+      if(pos>=0){
+        for(const open of stack.splice(pos+1))
+          qua("high","QUA010",open.line,
+            "<"+open.name+"> 在 </"+tag.name+"> 前未闭合",
+            "<"+open.name+"> is not closed before </"+tag.name+">");
+        stack.pop();
+      }else qua("high","QUA010",tag.line,
+        "游离的闭合标签 </"+tag.name+">，没有对应的开标签",
+        "stray closing tag </"+tag.name+"> with no matching opening tag");
+    }else if(!tag.selfClosing&&!VOID.includes(tag.name)) stack.push(tag);
+  }
+  for(const open of stack) qua("high","QUA010",open.line,
+    "<"+open.name+"> 从未闭合","<"+open.name+"> is never closed");
+
+  return finish(F);
+}
+function finish(F){
+  const sevRank={critical:3,high:2,warn:1};
+  F.sort((a,b)=>(a.axis===b.axis?0:a.axis==="security"?-1:1)||
+    sevRank[b.sev]-sevRank[a.sev]||a.line-b.line||a.code.localeCompare(b.code));
+  const sec=F.filter(f=>f.axis==="security"), qua=F.filter(f=>f.axis==="quality");
+  let score=100;
+  for(const f of F)
+    score-= f.axis==="security"
+      ? (f.sev==="critical"?25:f.sev==="high"?12:4)
+      : (f.sev==="high"?8:3);
+  score=Math.max(0,Math.min(100,score));
+  const verdict=sec.length?"bad":qua.length?"warn":"ok";
+  return {findings:F,sec:sec.length,qua:qua.length,score,verdict};
+}
+
+/* ============ 样例（与仓库 examples/ 对应） ============ */
+const SAMPLES={
+good:{name:{zh:"样例① examples/good.svg（干净）",en:"Sample 1: examples/good.svg (clean)"},
+text:[
+'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">',
+'  <title>Origami star</title>',
+'  <defs><linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">',
+'    <stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffb84d"/>',
+'  </linearGradient></defs>',
+'  <rect x="2" y="2" width="60" height="60" rx="12" fill="#123524"/>',
+'  <path d="M32 10 L38 26 L55 26 L41 36 L46 53 L32 43 L18 53 L23 36 L9 26 L26 26 Z"',
+'        fill="url(#paper)" stroke="#8a5a12" stroke-width="1.5" stroke-linejoin="round"/>',
+'  <circle cx="27" cy="33" r="2" fill="#333333"/><circle cx="37" cy="33" r="2" fill="#333333"/>',
+'  <path d="M27 39 Q32 43 37 39" fill="none" stroke="#333333" stroke-width="1.8" stroke-linecap="round"/>',
+'</svg>'].join("\n")},
+evil:{name:{zh:"样例② examples/evil.svg（藏了攻击）",en:"Sample 2: examples/evil.svg (attack inside)"},
+text:[
+'<?xml version="1.0" encoding="UTF-8"?>',
+'<!DOCTYPE svg [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>',
+'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"',
+'     viewBox="0 0 100 100" onload="alert(1)">',
+'  <title>Looks like a harmless icon</title>',
+'  <style>',
+'    @import url("https://evil.example/track.css");',
+'    .x { fill: url(https://evil.example/pixel.png); }',
+'  </style>',
+'  <script>alert(document.domain)<\/script>',
+'  <rect width="100" height="100" fill="#eeeeee" onclick="alert(1)"/>',
+'  <a xlink:href="javascript:alert(2)"><circle cx="50" cy="50" r="20" fill="red"/></a>',
+'  <image href="https://evil.example/tracker.png" width="1" height="1"/>',
+'  <use href="https://evil.example/sprite.svg#icon"/>',
+'  <use href="other-file.svg#local"/>',
+'  <foreignObject width="100" height="100">',
+'    <div xmlns="http://www.w3.org/1999/xhtml">',
+'      <iframe src="https://evil.example/frame.html"></iframe>',
+'    </div>',
+'  </foreignObject>',
+'  <set attributeName="href" to="javascript:alert(3)"/>',
+'  <animate attributeName="opacity" values="1;0" dur="2s"/>',
+'</svg>'].join("\n")},
+broken:{name:{zh:"样例③ examples/broken.svg（聊天粘坏）",en:"Sample 3: examples/broken.svg (chat paste)"},
+text:[
+'Here is the icon you asked for:',
+'```svg',
+'<svg viewBox="0 0 NaN -5" width="0">',
+'  <path d=""/>',
+'  <path d="M10 10" fill="none"/>',
+'  <rect x="NaN" y="Infinity" width="10" height="10" fill="none"/>',
+'  <text x="5" y="15">Tom & Jerry</text>',
+'  <image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=" width="10" height="10"/>',
+'  <g>',
+'    <circle cx="20" cy="20" r="5" fill="url(#missing-gradient)"/>',
+'</svg>',
+'Hope that helps!'].join("\n")}
+};
+
+/* ============ 界面（中文默认，English 切换） ============ */
+let LANG="zh", last=null; // {label:{zh,en}|string, text, result}
+const STR={
+zh:{title:"svgvet 演示 — AI 生成 SVG 入库前双轴审查（本地）",
+ h1:"svgvet 演示：SVG 入库前先审查",
+ sub:'AI 生成的 SVG 可能藏着 <code>&lt;script&gt;</code>、<code>onload=</code>、追踪像素外链、XXE 实体，也可能只是坏了：散文粘在标记外、坐标 <code>NaN</code>、没 <code>viewBox</code>。svgvet 按<strong>安全轴 + 质量轴</strong>双轴审查，只报不改。',
+ samplesH:"一键试三个样例",
+ btnGood:"① 干净的（应放行）",btnEvil:"② 藏了攻击的（应拦截）",btnBroken:"③ 聊天粘坏的（质量问题）",
+ ownH:"审查你自己的 .svg",dropB:"把 .svg 文件拖到这里",dropS:"或点这里从「文件」App 里选一个（手机也行）",
+ privacy:"<b>文件不上传。</b>解析全程在你这台设备的浏览器本地完成，本页离线可用、不联网、不收集任何数据；有安全发现时连预览图都不渲染，避免外链被加载。",
+ pasteH:"也可以直接粘贴 SVG 源码：",btnPaste:"审查粘贴的内容",pasteName:"粘贴的内容",
+ scope:'<b>范围说明（不夸大）：</b>演示为简化版——本页在浏览器里复刻了 CLI 检查规则的一个子集（代码 SEC/QUA 与 CLI 对齐），完整检查用 CLI：<code>svgvet check 文件.svg --lang zh</code>（含 JSON 输出、退出码、批量与 MCP）。页面上的 0–100 分是演示评分，不是 CLI 输出。svgvet 是扫描器不是净化器，「通过」只代表未发现已知问题模式，不保证绝对安全。',
+ project:'svgvet 是独立的 MIT 开源项目：<a href="https://github.com/xiaoyuzhou21/svgvet">github.com/xiaoyuzhou21/svgvet</a>。本页为单文件离线演示，无外部资源。',
+ verdict:{bad:"⛔ 拦截：有安全发现",warn:"⚠️ 警告：只有质量问题",ok:"✅ 通过：无发现"},
+ scoreK:"演示评分（非 CLI 输出）",grade:{bad:"不可入库",warn:"修好再入库",ok:"可入库"},
+ statSec:"安全发现",statQua:"质量发现",statLines:"行数",statSize:"大小",
+ findingsH:"审查报告：发现列表",axis:{security:"安全",quality:"质量"},
+ sev:{critical:"严重",high:"高",warn:"警告"},line:n=>"第 "+n+" 行",
+ clean:"双轴均未发现已知问题模式。提醒：通过不等于绝对安全（扫描器不是净化器），来历不明的 SVG 仍建议用 CLI 完整检查一遍。",
+ previewH:"预览（无安全发现才渲染）",
+ previewBlocked:"有安全发现，不渲染预览——避免外链/脚本被加载。修掉安全问题后重新审查即可预览。",
+ readFail:"读取文件失败，请重新选择。",emptyPaste:"先粘贴 SVG 源码再审查。"},
+en:{title:"svgvet demo — two-axis vetting for AI-generated SVG (local)",
+ h1:"svgvet demo: vet SVG before it enters your repo",
+ sub:'An AI-generated SVG may hide <code>&lt;script&gt;</code>, <code>onload=</code>, tracking-pixel external refs or XXE entities — or just be broken: prose pasted around the markup, <code>NaN</code> coordinates, no <code>viewBox</code>. svgvet vets on two axes, <strong>security + quality</strong>, and only reports; it never rewrites.',
+ samplesH:"Try three samples in one click",
+ btnGood:"1. Clean (should pass)",btnEvil:"2. Attack inside (should block)",btnBroken:"3. Chat paste (quality issues)",
+ ownH:"Vet your own .svg",dropB:"Drop a .svg file here",dropS:"or tap to pick one from the Files app (works on phones)",
+ privacy:"<b>Nothing is uploaded.</b> Parsing happens entirely in this device's browser; this page works offline, makes no network requests and collects nothing. When there are security findings even the preview is not rendered, so no external reference gets loaded.",
+ pasteH:"Or paste SVG source directly:",btnPaste:"Vet pasted content",pasteName:"Pasted content",
+ scope:'<b>Scope (no exaggeration):</b> this demo is a simplified subset — it re-implements part of the CLI rules in the browser (SEC/QUA codes match the CLI); for the full check use the CLI: <code>svgvet check file.svg --lang en</code> (JSON output, exit codes, batch, MCP). The 0-100 score on this page is a demo score, not CLI output. svgvet is a scanner, not a sanitizer; "pass" only means no known-bad pattern was found, not a guarantee of safety.',
+ project:'svgvet is an independent MIT open-source project: <a href="https://github.com/xiaoyuzhou21/svgvet">github.com/xiaoyuzhou21/svgvet</a>. This page is a single-file offline demo with no external resources.',
+ verdict:{bad:"⛔ BLOCK: security findings",warn:"⚠️ WARN: quality issues only",ok:"✅ PASS: no findings"},
+ scoreK:"Demo score (not CLI output)",grade:{bad:"do not ship",warn:"fix before shipping",ok:"ok to ship"},
+ statSec:"Security",statQua:"Quality",statLines:"Lines",statSize:"Size",
+ findingsH:"Report: findings",axis:{security:"security",quality:"quality"},
+ sev:{critical:"critical",high:"high",warn:"warn"},line:n=>"line "+n,
+ clean:"No known-bad pattern on either axis. Reminder: passing is not a guarantee of safety (scanner, not sanitizer); for SVG of unknown origin still run the full CLI check.",
+ previewH:"Preview (rendered only with zero security findings)",
+ previewBlocked:"Security findings present, preview not rendered — so no external reference or script gets loaded. Fix them and re-vet to preview.",
+ readFail:"Could not read the file; please pick it again.",emptyPaste:"Paste some SVG source first."}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB";}
+
+function applyLang(){
+  const t=STR[LANG];
+  document.documentElement.lang=LANG==="zh"?"zh-CN":"en";
+  document.title=t.title;
+  $("lang-toggle").textContent=LANG==="zh"?"English":"中文";
+  $("t-h1").textContent=t.h1; $("t-sub").innerHTML=t.sub;
+  $("t-samples-h").textContent=t.samplesH;
+  $("btn-good").textContent=t.btnGood; $("btn-evil").textContent=t.btnEvil;
+  $("btn-broken").textContent=t.btnBroken;
+  $("t-own-h").textContent=t.ownH; $("t-drop-b").textContent=t.dropB; $("t-drop-s").textContent=t.dropS;
+  $("t-privacy").innerHTML=t.privacy; $("t-paste-h").textContent=t.pasteH;
+  $("btn-paste").textContent=t.btnPaste;
+  $("t-scope").innerHTML=t.scope; $("t-project").innerHTML=t.project;
+  if(last) render(false);
+}
+function run(label,text){
+  last={label,text,result:checkSvg(text)};
+  render(true);
+}
+function render(scroll){
+  const t=STR[LANG], r=last.result;
+  const label=typeof last.label==="string"?last.label:last.label[LANG];
+  const bytes=new Blob([last.text]).size;
+  const lines=last.text.split("\n").length;
+  const barColor=r.verdict==="bad"?"var(--bad)":r.verdict==="warn"?"var(--warn)":"var(--ok)";
+  let html='<div class="verdict"><span class="badge '+r.verdict+'">'+t.verdict[r.verdict]+'</span>'
+    +'<span class="src">'+esc(label)+' · '+fmtBytes(bytes)+'</span></div>';
+  html+='<div class="scorewrap"><div class="score">'+r.score+'<small>/100 · '+t.grade[r.verdict]+'</small></div>'
+    +'<div class="bar"><i style="width:'+r.score+'%;background:'+barColor+'"></i></div></div>'
+    +'<p class="note" style="margin:4px 0 0">'+t.scoreK+'</p>';
+  html+='<div class="stats">'
+    +'<div class="stat"><div class="k">'+t.statSec+'</div><div class="v">'+r.sec+'</div></div>'
+    +'<div class="stat"><div class="k">'+t.statQua+'</div><div class="v">'+r.qua+'</div></div>'
+    +'<div class="stat"><div class="k">'+t.statLines+'</div><div class="v">'+lines+'</div></div>'
+    +'<div class="stat"><div class="k">'+t.statSize+'</div><div class="v">'+fmtBytes(bytes)+'</div></div></div>';
+  html+="<h2>"+t.findingsH+"</h2>";
+  if(!r.findings.length) html+='<div class="clean">'+t.clean+"</div>";
+  else for(const f of r.findings)
+    html+='<div class="finding '+f.sev+'"><span class="sev '+f.sev+'">'
+      +t.axis[f.axis]+"/"+t.sev[f.sev]+"</span><code>"+f.code+"</code> "
+      +t.line(f.line)+"："+esc(LANG==="zh"?f.zh:f.en)+"</div>";
+  html+="<h2>"+t.previewH+"</h2>";
+  if(r.sec===0){
+    const url=URL.createObjectURL(new Blob([last.text],{type:"image/svg+xml"}));
+    html+='<img id="preview" alt="SVG preview" src="'+url+'">';
+  }else html+='<p class="note">'+t.previewBlocked+"</p>";
+  $("report-body").innerHTML=html;
+  $("report").hidden=false;
+  if(scroll) $("report").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("lang-toggle").onclick=()=>{LANG=LANG==="zh"?"en":"zh";applyLang();};
+$("btn-good").onclick=()=>run(SAMPLES.good.name,SAMPLES.good.text);
+$("btn-evil").onclick=()=>run(SAMPLES.evil.name,SAMPLES.evil.text);
+$("btn-broken").onclick=()=>run(SAMPLES.broken.name,SAMPLES.broken.text);
+$("btn-paste").onclick=()=>{
+  const text=$("paste").value;
+  if(!text.trim()){alert(STR[LANG].emptyPaste);return;}
+  run(STR[LANG].pasteName,text);
+};
+const drop=$("drop"), fileInput=$("file");
+drop.onclick=()=>fileInput.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();}};
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{
+  const f=e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f) readFile(f);
+});
+fileInput.onchange=()=>{ if(fileInput.files[0]) readFile(fileInput.files[0]); fileInput.value=""; };
+function readFile(f){
+  f.text().then(text=>run(f.name,text)).catch(()=>alert(STR[LANG].readFail));
+}
+applyLang();
+run(SAMPLES.good.name,SAMPLES.good.text);
+</script>
+</body>
+</html>

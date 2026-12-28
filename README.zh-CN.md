@@ -2,7 +2,7 @@
 
 **AI 生成的 SVG 入库前，先过双轴审查：安全轴 + 质量轴。只报不改，绝不重写你的文件。**
 
-**🌐 语言 / Language：[中文说明](README.zh-CN.md) · [English](README.md) · [中文演示](demo/README.zh-CN.md)** · CLI 中文界面：`svgvet --lang zh --help`（默认跟随 locale）
+**🌐 语言 / Language：[中文说明](README.zh-CN.md) · [English](README.md) · [中文演示](demo/README.zh-CN.md) · [拖放演示页 demo/index.html](demo/index.html)** · CLI 中文界面：`svgvet --lang zh --help`（默认跟随 locale）
 
 大模型（或者网上随便哪个人）递给你一个 `.svg`。里面可能藏着 `<script>`、
 `onload=` 事件、`<image href>` 加载的追踪像素、XXE 味道的 `<!ENTITY …>`；
