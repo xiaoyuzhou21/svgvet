@@ -44,6 +44,8 @@ irm https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.ps1 | iex
 
 > Please install svgvet for me: download the build for my OS from the latest Release at https://github.com/xiaoyuzhou21/svgvet, verify its SHA256, put it on my PATH, run `svgvet --version` to verify, then tell me how to use it (in one line: vet an SVG before it enters your repo: `svgvet <file.svg>`).
 
+With a Rust toolchain, install from [crates.io](https://crates.io/crates/svgvet): `cargo install svgvet`
+
 ## ⚠️ svgvet is not a sanitizer
 
 svgvet **only reports**. It never modifies, cleans or "fixes" a file, and a

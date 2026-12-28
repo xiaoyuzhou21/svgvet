@@ -43,6 +43,8 @@ irm https://raw.githubusercontent.com/xiaoyuzhou21/svgvet/main/install.ps1 | iex
 
 > 请帮我安装 svgvet：从 https://github.com/xiaoyuzhou21/svgvet 的最新 Release 下载适合我系统的版本，校验 SHA256，装到 PATH 并运行 `svgvet --version` 验证，装好告诉我怎么用（一句话：SVG 进仓库前体检：`svgvet <文件.svg>`）。
 
+有 Rust 工具链也可以从 [crates.io](https://crates.io/crates/svgvet) 装：`cargo install svgvet`
+
 ## ⚠️ svgvet 不是 sanitizer（清洗器）
 
 svgvet **只报告**。它不修改、不清洗、不“修复”任何文件；一份干净的报告
