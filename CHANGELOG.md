@@ -3,6 +3,34 @@
 All notable changes to svgvet are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [0.1.3] - 2026-12-29
+
+### 修复 / Fixed
+
+- 半透明不再误报空白：QUA006 的空白判定改为逐条解析 style 声明，
+  `opacity:0.5`、`fill-opacity:0.5` 这类半透明写法此前会被子串匹配
+  误判为全透明而报「疑似空白」；现在只有数值确为 0
+  （`0` / `0.00` / `0%` / `0px`）才算看不见。反过来，
+  `fill:none` 只靠 `stroke-width:0` 或 `stroke-opacity:0` 的描边
+  「撑场面」现在会正确报 QUA006（此前漏报）。
+- Partial opacity is no longer reported as blank: the QUA006 blank
+  check now parses style declarations one by one, so `opacity:0.5` /
+  `fill-opacity:0.5` are not mistaken for fully transparent by substring
+  matching; only an exact numeric zero (`0` / `0.00` / `0%` / `0px`)
+  counts as invisible. Conversely, `fill:none` propped up only by a
+  `stroke-width:0` / `stroke-opacity:0` stroke now correctly reports
+  QUA006 instead of passing.
+- UTF-8 BOM 不再误报散文：Windows 编辑器存出的带 BOM 的干净 SVG
+  此前会报 QUA011「第一个标签前有散文」，现在 BOM 被识别并跳过。
+- A UTF-8 BOM is no longer reported as prose: a clean SVG saved with a
+  BOM (common from Windows editors) previously drew QUA011; the BOM is
+  now recognised and skipped.
+- README 统一入口横幅由旧名 vetkit 更新为 guardvet 守验（中英同步）；
+  桌面 App 下载链接指向与命令行版合并的同页 Release。
+- README banner updated from the old vetkit name to guardvet 守验
+  (zh + en); desktop-app download links now point at the merged
+  same-page Release.
+
 ## [0.1.2] - 2026-12-28
 
 ### 修复 / Fixed

@@ -810,8 +810,55 @@ const VOID: &[&str] = &[
 // The check itself
 // ---------------------------------------------------------------------------
 
+/// Last value of `prop` in an inline `style` attribute, lowercased.
+/// Declarations are parsed properly (split on `;`, then first `:`) so
+/// `fill-opacity:0.5` is never mistaken for `opacity:0`.
+fn style_decl(style: &str, prop: &str) -> Option<String> {
+    let mut found = None;
+    for decl in style.split(';') {
+        if let Some((name, value)) = decl.split_once(':') {
+            if name.trim().eq_ignore_ascii_case(prop) {
+                let value = value.trim().to_ascii_lowercase();
+                found = Some(
+                    value
+                        .strip_suffix("!important")
+                        .map(|v| v.trim().to_string())
+                        .unwrap_or(value),
+                );
+            }
+        }
+    }
+    found
+}
+
+/// True when a CSS/attribute numeric value is exactly zero (`0`, `0.00`,
+/// `0%`, `0px`). `0.5` is not zero; `var(--x)` / `calc(…)` are unknown
+/// and return false so the rough blank check never guesses.
+fn is_zero_number(value: &str) -> bool {
+    let v = value.trim();
+    let num: String = v
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'))
+        .collect();
+    let rest = &v[num.len()..];
+    if num.is_empty() || !rest.chars().all(|c| c.is_ascii_alphabetic() || c == '%') {
+        return false;
+    }
+    num.parse::<f64>().map(|n| n == 0.0).unwrap_or(false)
+}
+
+/// Effective presentation value: inline style wins over the attribute.
+fn effective(tag: &Tag, prop: &str) -> Option<String> {
+    tag.attr("style")
+        .and_then(|style| style_decl(style, prop))
+        .or_else(|| tag.attr(prop).map(|v| v.trim().to_ascii_lowercase()))
+}
+
 /// Vet one SVG document held in memory. `name` is only used for the report.
 pub fn check_svg(name: &str, content: &str) -> Report {
+    // A UTF-8 BOM (common from Windows editors) is not prose before the
+    // first tag; strip it so QUA011 does not fire on a clean file.
+    let content = content.strip_prefix('\u{feff}').unwrap_or(content);
     let mut sink = Sink::new();
     let scanned = scan(content);
     let tags = &scanned.tags;
@@ -1414,40 +1461,44 @@ pub fn check_svg(name: &str, content: &str) -> Report {
         let non_shapes_visible = drawing.iter().any(|t| !SHAPES.contains(&t.local()));
         if !shapes.is_empty() && !non_shapes_visible {
             let invisible = |t: &Tag| -> bool {
-                let style = t
-                    .attr("style")
-                    .unwrap_or("")
-                    .to_ascii_lowercase()
-                    .replace(' ', "");
-                if style.contains("display:none")
-                    || style.contains("visibility:hidden")
-                    || style.contains("opacity:0")
+                if effective(t, "display").as_deref() == Some("none")
+                    || matches!(
+                        effective(t, "visibility").as_deref(),
+                        Some("hidden") | Some("collapse")
+                    )
+                    || effective(t, "opacity")
+                        .map(|v| is_zero_number(&v))
+                        .unwrap_or(false)
                 {
                     return true;
                 }
-                if matches!(t.attr("opacity"), Some("0") | Some("0.0"))
-                    || matches!(t.attr("display"), Some("none"))
-                    || matches!(t.attr("visibility"), Some("hidden") | Some("collapse"))
-                {
-                    return true;
-                }
-                let fill_none = t
-                    .attr("fill")
-                    .map(|f| f.trim().eq_ignore_ascii_case("none"))
-                    .unwrap_or(false)
-                    || style.contains("fill:none");
-                let stroke = t.attr("stroke").map(|s| s.trim().to_ascii_lowercase());
-                let stroke_visible = match stroke.as_deref() {
-                    None => style.contains("stroke:") && !style.contains("stroke:none"),
-                    Some("none") | Some("") => false,
-                    Some(_) => true,
+                // Fill paints unless it is none/transparent or fully
+                // transparent via fill-opacity. (Substring matching here
+                // used to flag `opacity:0.5` / `fill-opacity:0.5` as
+                // blank; declarations are parsed instead.)
+                let fill_invisible = matches!(
+                    effective(t, "fill").as_deref(),
+                    Some("none") | Some("transparent")
+                ) || effective(t, "fill-opacity")
+                    .map(|v| is_zero_number(&v))
+                    .unwrap_or(false);
+                let stroke_visible = match effective(t, "stroke").as_deref() {
+                    None | Some("none") | Some("transparent") | Some("") => false,
+                    Some(_) => {
+                        !effective(t, "stroke-opacity")
+                            .map(|v| is_zero_number(&v))
+                            .unwrap_or(false)
+                            && !effective(t, "stroke-width")
+                                .map(|v| is_zero_number(&v))
+                                .unwrap_or(false)
+                    }
                 };
                 // line/polyline have no fill area; without a stroke they
                 // are invisible regardless of fill.
                 if matches!(t.local(), "line" | "polyline") {
                     return !stroke_visible;
                 }
-                fill_none && !stroke_visible
+                fill_invisible && !stroke_visible
             };
             if shapes.iter().all(|t| invisible(t)) {
                 sink.qua(

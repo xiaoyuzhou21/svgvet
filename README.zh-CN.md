@@ -1,6 +1,6 @@
 # svgvet
 
-> 🧭 **统一入口**：这个小工具现在收在 [vetkit](https://github.com/xiaoyuzhou21/vetkit) 一个入口里
+> 🧭 **统一入口**：这个小工具现在收在 [guardvet 守验](https://github.com/xiaoyuzhou21/guardvet) 一个入口里
 > （一个二进制 + 一个 MCP 服务器 + 一个路由 Skill，全部工具清单与安装方法都在里面）。
 > 本仓保留、照常可用，维护降频为周巡检，修 bug 和真实反馈照样欢迎。
 > 主线在 [pipefit](https://github.com/xiaoyuzhou21/pipefit)，主推 [unpackvet](https://github.com/xiaoyuzhou21/unpackvet)。
@@ -32,7 +32,7 @@ $ echo $?
 
 把 SVG 文件拖进窗口，安全轴（脚本/事件/外链/SMIL…）+ 质量轴（viewBox/空路径/内嵌位图…）双查，中文报告带行号。只报不改、不上传。
 
-**[⬇️ 下载桌面 App（app-v0.1.2）](https://github.com/xiaoyuzhou21/svgvet/releases/tag/app-v0.1.2)**：macOS `.dmg` / Windows `setup.exe` / Linux `.deb`（另有免安装 AppImage），双击安装即可，不用解压 tar.gz。未签名（没买证书）：macOS 首次右键点 App → 打开；Windows 点「更多信息 → 仍要运行」。Intel Mac 暂未覆盖。说明见 [app/README.md](app/README.md)。
+**[⬇️ 下载桌面 App（v0.1.3，与命令行版同页）](https://github.com/xiaoyuzhou21/svgvet/releases/tag/v0.1.3)**：macOS `.dmg` / Windows `setup.exe` / Linux `.deb`（另有免安装 AppImage），双击安装即可，不用解压 tar.gz。未签名（没买证书）：macOS 首次右键点 App → 打开；Windows 点「更多信息 → 仍要运行」。Intel Mac 暂未覆盖。说明见 [app/README.md](app/README.md)。
 
 ## 安装（一键 / 让 AI 装 / 手动）
 

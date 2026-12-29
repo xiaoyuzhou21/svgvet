@@ -3,7 +3,7 @@
   "name": "io.github.xiaoyuzhou21/svgvet",
   "title": "svgvet",
   "description": "Vet AI-generated SVG before it enters your repo: security and quality, report-only.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "repository": {
     "url": "https://github.com/xiaoyuzhou21/svgvet",
     "source": "github",
@@ -13,7 +13,7 @@
     {
       "registryType": "cargo",
       "identifier": "svgvet",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": {
         "type": "stdio"
       },

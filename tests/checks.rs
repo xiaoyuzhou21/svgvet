@@ -172,6 +172,42 @@ fn all_fill_none_looks_blank_but_stroke_saves_it() {
 }
 
 #[test]
+fn partial_opacity_is_not_blank_but_zero_opacity_is() {
+    // Regression: substring matching flagged `opacity:0.5` and
+    // `fill-opacity:0.5` as fully transparent (QUA006 false positive).
+    for inner in [
+        r##"<rect width="9" height="9" style="opacity:0.5"/>"##,
+        r##"<rect width="9" height="9" style="fill-opacity:0.5"/>"##,
+        r##"<rect width="9" height="9" opacity="0.05"/>"##,
+        r##"<rect width="9" height="9" fill="none" stroke="red" stroke-opacity="0.5"/>"##,
+    ] {
+        assert!(!codes(&wrap(inner)).contains(&"QUA006"), "{inner}");
+    }
+    for inner in [
+        r##"<rect width="9" height="9" style="opacity:0"/>"##,
+        r##"<rect width="9" height="9" style="opacity: 0.00 !important"/>"##,
+        r##"<rect width="9" height="9" opacity="0%"/>"##,
+        r##"<rect width="9" height="9" fill-opacity="0"/>"##,
+        // fill:none saved only by a stroke that cannot paint:
+        r##"<rect width="9" height="9" fill="none" stroke="red" stroke-width="0"/>"##,
+        r##"<rect width="9" height="9" fill="none" stroke="red" style="stroke-opacity:0"/>"##,
+        r##"<line x1="0" y1="0" x2="9" y2="9" stroke="red" stroke-width="0px"/>"##,
+    ] {
+        assert!(codes(&wrap(inner)).contains(&"QUA006"), "{inner}");
+    }
+}
+
+#[test]
+fn utf8_bom_is_not_prose() {
+    let svg = format!(
+        "\u{feff}{}",
+        wrap(r##"<rect width="9" height="9" fill="red"/>"##)
+    );
+    let report = check_svg("bom.svg", &svg);
+    assert!(report.findings.is_empty(), "{:?}", report.findings);
+}
+
+#[test]
 fn live_text_and_base64_raster() {
     let svg =
         wrap(r##"<text x="1" y="5">hi</text><image href="data:image/png;base64,iVBORw0KGgo="/>"##);

@@ -1,7 +1,7 @@
 # svgvet
 
 > 🧭 **One entry point**: this tool is now collected under
-> [vetkit](https://github.com/xiaoyuzhou21/vetkit) (one binary + one MCP server +
+> [guardvet 守验](https://github.com/xiaoyuzhou21/guardvet) (one binary + one MCP server +
 > one routing Skill, with the full tool index and install guide).
 > This repo stays and remains usable; maintenance is now a slower weekly pass —
 > bug fixes and real-world reports still welcome. Main line:
@@ -36,7 +36,7 @@ $ echo $?
 
 Drag an SVG in for a two-axis vet: security (script, handlers, external refs, SMIL…) and quality (viewBox, empty paths, embedded rasters…). Report-only, never rewrites.
 
-**[⬇️ Download the desktop app (app-v0.1.2)](https://github.com/xiaoyuzhou21/svgvet/releases/tag/app-v0.1.2)**: macOS `.dmg` / Windows `setup.exe` / Linux `.deb` (plus a portable AppImage) — double-click to install, no tar.gz unpacking. Unsigned build (no certificate bought): macOS right-click → Open on first launch; Windows SmartScreen → More info → Run anyway. Intel Mac not covered yet. See [app/README.md](app/README.md) (Chinese).
+**[⬇️ Download the desktop app (v0.1.3, same page as the CLI)](https://github.com/xiaoyuzhou21/svgvet/releases/tag/v0.1.3)**: macOS `.dmg` / Windows `setup.exe` / Linux `.deb` (plus a portable AppImage) — double-click to install, no tar.gz unpacking. Unsigned build (no certificate bought): macOS right-click → Open on first launch; Windows SmartScreen → More info → Run anyway. Intel Mac not covered yet. See [app/README.md](app/README.md) (Chinese).
 
 ## Install (one line / let your AI do it / manual)
 

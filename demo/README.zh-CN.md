@@ -79,7 +79,7 @@ $ echo $?
 
 ```console
 $ svgvet check examples/evil.svg --json | head -c 400
-{"tool":"svgvet","version":"0.1.2","fail_on":"any","ok":false,"summary":{"files":1,"security":16,"quality":1,"critical":8,"errors":0},"files":[{"file":"examples/evil.svg",...
+{"tool":"svgvet","version":"0.1.3","fail_on":"any","ok":false,"summary":{"files":1,"security":16,"quality":1,"critical":8,"errors":0},"files":[{"file":"examples/evil.svg",...
 
 # 安全轴硬门禁（质量警告先放行，逐步清）：
 svgvet check assets/*.svg --fail-on security
